@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DB } from '../src/db.ts';
 import { DEFAULTS } from '../src/config.ts';
+import { LUAT } from '../src/ngan.ts';
 import { DAY, HOUR, MIN } from '../src/util.ts';
 import { BO_LOC_GOC, chupGiaTri, docMau, dotQuy, ghiGia, khopBan, khopMua, nhanTim, quaLoc, theoDoi, thuLai, tim, toiUu, ungVien, xemQuy, xetBan, xetLoc, type Gia, type ViThe } from '../src/quy.ts';
 
@@ -23,8 +24,8 @@ test('khớp lệnh: mua đắt hơn, bán rẻ hơn giá thị trường; pool 
 });
 test('luật bán: chốt hai lần ở đúng mốc, thoát theo đỉnh, cắt lỗ, hết giờ, mất thanh khoản', () => {
   const v = (): ViThe => ({ gia: 1, sl: 100, con: 100, dinh: 1, buoc: 0, mua_at: 0 }); let s = v();
-  const l = xetBan(s, 6, 9e3, 1, P); assert.deepEqual(l.map(x => [x.ly_do, x.gia, Math.round(x.sl)]), [['chot_lan_1', 2, 40], ['chot_lan_2', 5, 30]]); assert.deepEqual(xetBan(s, 5, 9e3, 2, P), []);
-  assert.deepEqual(xetBan(s, 3, 9e3, 3, P).map(x => [x.ly_do, x.het]), [['giam_tu_dinh', true]]); assert.equal(s.con, 0); assert.deepEqual(xetBan(s, 9, 9e3, 4, P), []);
+  const l = xetBan(s, 6, 9e3, 1, P); assert.deepEqual(l.map(x => [x.ly_do, x.gia, Math.round(x.sl)]), [['chot_lan_1', 2, 50], ['chot_lan_2', 3, 30]]); assert.deepEqual(xetBan(s, 5, 9e3, 2, P), []);
+  assert.deepEqual(xetBan(s, 2.5, 9e3, 3, P), [], 'đã chốt hai lần thì chịu giảm sâu hơn'); assert.deepEqual(xetBan(s, 2, 9e3, 3, P).map(x => [x.ly_do, x.het]), [['giam_tu_dinh', true]]); assert.equal(s.con, 0); assert.deepEqual(xetBan(s, 9, 9e3, 4, P), []);
   s = v(); assert.deepEqual(xetBan(s, 0.5, 9e3, 1, P).map(x => [x.ly_do, x.gia]), [['cat_lo', 0.5]]); s = v(); assert.equal(xetBan(s, 1.1, 9e3, P.giu_gio * HOUR, P)[0]!.ly_do, 'het_gio'); s = { ...v(), con: 60, dinh: 2, buoc: 1 }; assert.deepEqual(xetBan(s, 1.8, 9e3, 99 * HOUR, P), [], 'lệnh đã lên x2 được chạy tiếp'); s = v(); assert.equal(xetBan(s, 3, 500, 1, P)[0]!.ly_do, 'mat_thanh_khoan');
 });
 test('lượt tìm lưu lý do, mục tiêu, số liệu lúc tìm; mua ảo và sổ tiền khớp nhau', () => {
@@ -49,15 +50,14 @@ test('một mẫu giá lỗi không tạo x5 giả và không cắt lỗ oan; ha
 test('rút thanh khoản thì gần như mất trắng, dù giá hiển thị vẫn cao', () => {
   const db = new DB(':memory:'), id = moLenh(db); ghiGia(db, cfg, id, 0.0015, 50, T0 + MIN); const v = lenh(db, id); assert.equal(v.ly_do_ban, 'mat_thanh_khoan'); assert.ok(v.thu_ve < 25); canSo(db);
 });
-test('giới hạn: một lần mỗi token mỗi đợt, số lệnh mỗi giờ, không mua khi sắp hết đợt', () => {
-  const db = new DB(':memory:'); for (let i = 0; i < 7; i++) moLenh(db, T0 + i); assert.deepEqual(db.all('SELECT quyet_dinh q FROM tim_token ORDER BY id').map(x => x.q), [...Array(6).fill('mua'), 'du_lenh_gio']);
+test('giới hạn: một lần mỗi token mỗi đợt, số lệnh mỗi giờ', () => {
+  const db = new DB(':memory:'); for (let i = 0; i < 4; i++) moLenh(db, T0 + i); assert.deepEqual(db.all('SELECT quyet_dinh q FROM tim_token ORDER BY id').map(x => x.q), [...Array(3).fill('mua'), 'du_lenh_gio']);
   const id = db.get('SELECT min(token_id) i FROM quy_vi_the')!.i, o = db.insert('observations', { token_id: id, source: 'memerush', observed_at: T0 + 2 * HOUR, received_at: T0, price_usd: '0.001', mcap_usd: '30000', liq_ok_usd: '25000', holders: 200 }).id;
   nhanTim(db, cfg, ungVien(db, [o]), gia(id, 0.001, 25000), T0 + 2 * HOUR); assert.equal(db.get('SELECT quyet_dinh q FROM tim_token ORDER BY id DESC')!.q, 'da_mua_trong_dot'); assert.deepEqual(ungVien(db, [o]), []);
-  moLenh(db, T0 + 7 * DAY - HOUR); assert.equal(db.get('SELECT quyet_dinh q FROM tim_token ORDER BY id DESC')!.q, 'sap_het_dot');
 });
-test('hết đợt: đo giá mới rồi bán hết, chốt kết quả và mở đợt mới với 1.000 USD', () => {
-  const db = new DB(':memory:'), id = moLenh(db), het = T0 + 7 * DAY + MIN; assert.equal(dotQuy(db, cfg, het), null, 'giá cũ thì chưa chốt'); ghiGia(db, cfg, id, 0.0012, 15000, het);
-  chupGiaTri(db, cfg, het); const ds = db.all('SELECT * FROM quy_dot ORDER BY id'); assert.equal(ds.length, 2); assert.equal(ds[0]!.dong_at, het); assert.equal(ds[1]!.tien_mat, 1000); assert.ok(lenh(db, id).dong_at); gan(ds[0]!.gia_tri, ds[0]!.tien_mat);
+test('hết chu kỳ: chờ giá mới, ghi kết quả rồi đo tiếp; không bán lệnh nào', () => {
+  const db = new DB(':memory:'), id = moLenh(db), het = T0 + cfg.quy_ao.so_ngay * DAY + MIN; chupGiaTri(db, cfg, het); assert.equal(db.get('SELECT count(*) n FROM quy_ky')!.n, 1, 'giá cũ thì chưa chốt');
+  db.run("UPDATE quy_vi_the SET ngan='thang', luat=?", JSON.stringify(LUAT.thang)); ghiGia(db, cfg, id, 0.0012, 15000, het); chupGiaTri(db, cfg, het); const k = db.all('SELECT * FROM quy_ky ORDER BY id'); assert.equal(k.length, 2); assert.equal(k[0]!.ket_thuc, het); assert.equal(k[1]!.dau, k[0]!.cuoi); assert.equal(lenh(db, id).dong_at, null); assert.equal(db.get('SELECT count(*) n FROM quy_dot')!.n, 1);
 });
 test('tìm: bỏ token khi hai nguồn lệch giá hoặc nguồn không trả giá; tắt quỹ thì không làm gì', async () => {
   const db = new DB(':memory:'), a = themToken(db), b = themToken(db), hoi = async () => gia(a.id, 0.01); assert.equal((await tim(db, cfg, [a.obs, b.obs], 'solana', hoi, () => T0)).tim, 0);
@@ -78,7 +78,7 @@ test('xetLoc và quaLoc luôn cùng kết luận', () => {
 });
 /** Nạp lượt tìm giả lập; `xau` cho biết token nào sẽ giảm. */
 const napMau = (db: DB, k: number, now: number, tot: (i: number, at: number) => boolean) => {
-  dotQuy(db, cfg, T0); db.insert('bo_loc', { tu_at: T0, tham_so: JSON.stringify(P), ly_do: 'gốc' });
+  dotQuy(db, cfg, T0); db.insert('bo_loc', { tu_at: T0, tham_so: JSON.stringify({ ...P, chot1_pt: 0.4, chot2_x: 5 }), ly_do: 'gốc' });
   for (let i = 0; i < k; i++) {
     const at = now - 9 * DAY + Math.floor(i * 7.5 * DAY / k), a = `M${++so}`, id = db.insert('tokens', { chain: 'bsc', address: a, addr_key: a, first_seen_at: at }).id, h = i % 2 ? 300 : 60;
     db.insert('tim_token', { token_id: id, bo_loc_id: 1, tim_at: at, bac: 3, giai_doan: 'da_chuyen', gia: 1, von_hoa: 30000, thanh_khoan: 15000, volume: 50000, holder: h, top10: 20, dev_pct: 0, ty_le_mua: 1.3, tuoi_phut: 30, dat: 1, ly_do: '[]', muc_tieu_x: 5, quyet_dinh: 'mua', x_nay: 1, dinh_x: 1, day_x: 1, mau: 1 });

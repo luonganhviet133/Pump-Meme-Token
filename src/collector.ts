@@ -3,6 +3,7 @@ import path from 'node:path';
 import { cacBan } from './backup.ts';
 import { donGia, hoiDex, ngayCua, theoDoi, tim, TOI_THIEU } from './quy.ts';
 import { chonThang } from './dau-loai.ts';
+import { donDau, sanDai } from './ngan.ts';
 import { baoCao, cauHinhAi, donViec, ghiViec, giamSat, hoiGoPlus, nghienCuu, type HoiRuiRo } from './tac-tu.ts';
 import { dayLen } from './online.ts';
 import { DB, dbPath } from './db.ts';
@@ -10,7 +11,7 @@ import { configMtime, loadConfig } from './config.ts';
 import { Radar } from './core.ts';
 import { Monitor } from './adapters/http.ts';
 import { pollMemeRush, pollTopics } from './adapters/binance.ts';
-import { backfillDaily, refresh, solPrice } from './adapters/dex.ts';
+import { xuHuong, backfillDaily, refresh, solPrice } from './adapters/dex.ts';
 import { Solana } from './adapters/solana.ts';
 import { Telegram } from './telegram.ts';
 import { lastClosedDay, rankDay } from './history.ts';
@@ -112,11 +113,12 @@ export class Collector {
       this.loop('raydium_clmm', 3 * MIN, () => this.sol.pollClmm(), () => off('raydium_clmm', sol() && c().nguon.raydium_clmm)),
       this.loop('xac_nhan', 45000, async () => { const r = await this.sol.finality(); if (r.finalized + r.reverted) this.mon.ok('xac_nhan', r.finalized, { note: `${r.finalized} giao dịch đã chốt, ${r.reverted} bị thu hồi` }); }, sol),
       this.loop('so_du_dev', c().vi.chu_ky_so_du_dev_phut * MIN, async () => { this.mon.ok('so_du_dev', await this.sol.devBalances()); }, sol),
-      this.loop('don_dep', HOUR, async () => { for (let i = 0; i < 20 && prune(this.db, clock(), c().theo_doi.giu_du_lieu_tho_ngay) >= 20000; i++) await new Promise(r => setTimeout(r, 200)); donGia(this.db, clock()); donViec(this.db, clock()); }),
+      this.loop('don_dep', HOUR, async () => { for (let i = 0; i < 20 && prune(this.db, clock(), c().theo_doi.giu_du_lieu_tho_ngay) >= 20000; i++) await new Promise(r => setTimeout(r, 200)); donGia(this.db, clock()); donDau(this.db, clock()); donViec(this.db, clock()); }),
       this.loop('quy_ao', 30000, async () => { const r = await theoDoi(this.db, c(), hoiDex(this.db, this.sig), clock, () => this.sig.aborted); this.mon.ok('quy_ao', r.co, { note: `Đo giá ${r.co}/${r.hoi} token trong lượt này` }); }, () => off('quy_ao', c().quy_ao.bat)),
       this.loop('nghien_cuu', MIN, async () => { const ai = cauHinhAi(); this.db.setSetting('co_ai', ai ? '1' : '0'); if (!ai) return this.mon.set('nghien_cuu', 'tat', { note: 'Chưa có khóa AI' }); this.mon.ok('nghien_cuu', await nghienCuu(this.db, c(), ai, clock, this.sig), { note: `Mô hình ${ai.model}` }); }, () => c().quy_ao.bat),
       this.loop('giam_sat', MIN, async () => { const bao = (k: string, body: string) => this.radar.queue(k, 'quy_ao', null, body, clock(), true); giamSat(this.db, c(), clock(), batDau, bao); baoCao(this.db, c(), clock(), bao); this.mon.ok('giam_sat', 1); }, () => c().quy_ao.bat),
       this.loop('online', 2 * MIN, async () => { const r = await dayLen(this.db, c(), clock()); if (r) this.mon.ok('online', 1, { note: `Đã gửi ${r} KB` }); else this.mon.set('online', 'tat', { note: 'Chưa đưa lên Vercel' }); }),
+      this.loop('san_dai', 30 * MIN, async () => { const r = await sanDai(this.db, c(), t => this.radar.upsertToken(t), xuHuong(this.sig), hoiDex(this.db, this.sig), clock, this.ruiRo); this.mon.ok('san_dai', r.xem, { note: `Theo dấu ${r.giu} token cho ngăn tuần và tháng, mua ảo ${r.mua}${r.loi.length ? `. Chưa đọc được: ${r.loi.join(', ')}, lượt sau thử lại` : ''}`, expectMs: 40 * MIN }); }, () => off('san_dai', c().quy_ao.bat && c().nguon.geckoterminal)),
       this.loop('toi_uu', 10 * MIN, () => this.dailyTune(), () => c().quy_ao.bat),
       this.loop('sao_luu', 10 * MIN, () => this.autoBackup()),
       sol() && c().nguon.pumpfun ? this.sol.listen() : (off('pumpfun:create', false), off('pumpfun:migrate', false), Promise.resolve()),

@@ -3,7 +3,7 @@ import type { Config } from './config.ts';
 import { Limiter, fetchJson } from './adapters/http.ts';
 import { DAY, HOUR, MIN, errText, fmtUsd, html, type Chain } from './util.ts';
 import { dauAi } from './dau-loai.ts';
-import { chiTieu, ngayCua } from './quy.ts';
+import { chiTieu, giaTriNgan, ngayCua } from './quy.ts';
 
 /** Các tác tử chỉ đọc dữ liệu công khai và ghi vào quỹ ảo. Không tác tử nào có ví hay quyền đặt lệnh thật. */
 export type MaTacTu = 'san_token' | 'rui_ro' | 'nghien_cuu' | 'giao_dich' | 'giam_sat' | 'toi_uu' | 'bao_cao';
@@ -54,8 +54,8 @@ export async function nghienCuu(db: DB, cfg: Config, ai: Ai | null, now: () => n
   for (const r of db.all("SELECT m.*, t.symbol, t.name, t.chain, t.launchpad FROM tim_token m JOIN tokens t ON t.id=m.token_id WHERE m.dat=1 AND m.quyet_dinh<>'rui_ro' AND m.ai_y_kien IS NULL AND m.tim_at>? ORDER BY (m.quyet_dinh='mua') DESC, m.id DESC LIMIT ?", now() - 20 * MIN, toiDa)) {
     if (signal?.aborted || daTieu(db, cfg, now()) >= cfg.tac_tu.ngan_sach_usd_ngay) break;
     const s = (v: unknown) => String(v ?? '').replace(/[\p{C}]/gu, '').slice(0, 60), x = (v: number | null, d = 2) => (v == null ? null : Number(v.toFixed(d))), rr = r.rui_ro ? JSON.parse(r.rui_ro) : null;
-    const noi = JSON.stringify({ ticker: s(r.symbol), ten: s(r.name), mang: r.chain, launchpad: s(r.launchpad), tuoi_phut: x(r.tuoi_phut, 0), von_hoa_usd: x(r.von_hoa, 0), thanh_khoan_usd: x(r.thanh_khoan, 0), volume_usd: x(r.volume, 0), holder: r.holder, top10_phan_tram: x(r.top10), vi_dev_phan_tram: x(r.dev_pct), mua_rong_usd: x(r.mua_rong, 0), lenh_mua_tren_ban: x(r.ty_le_mua), luu_y_hop_dong: rr?.luu_y ?? 'chưa có' });
-    try { const a = await hoiAi(ai, noi, signal); db.tx(() => { db.update('tim_token', r.id, { ai_y_kien: a.y_kien, ai_diem: a.diem, ai_ly_do: a.ly_do }); dauAi(db, cfg, r.id, a.diem, now()); ghiViec(db, 'nghien_cuu', `${s(r.symbol)}: ${a.y_kien === 'mua' ? 'nên mua' : 'nên bỏ'}, ${a.diem} điểm. ${a.ly_do}`, now(), { vao: a.vao, ra: a.ra, phi: phiAi(cfg, a) }); }); k++; }
+    const noi = JSON.stringify({ dinh_giu: ({ ngay: 'trong ngày', tuan: 'tới 14 ngày', thang: 'tới 30 ngày' } as Row)[r.ngan], ticker: s(r.symbol), ten: s(r.name), mang: r.chain, launchpad: s(r.launchpad), tuoi_phut: x(r.tuoi_phut, 0), von_hoa_usd: x(r.von_hoa, 0), thanh_khoan_usd: x(r.thanh_khoan, 0), volume_usd: x(r.volume, 0), holder: r.holder, top10_phan_tram: x(r.top10), vi_dev_phan_tram: x(r.dev_pct), mua_rong_usd: x(r.mua_rong, 0), lenh_mua_tren_ban: x(r.ty_le_mua), luu_y_hop_dong: rr?.luu_y ?? 'chưa có' });
+    try { const a = await hoiAi(ai, noi, signal); db.tx(() => { db.update('tim_token', r.id, { ai_y_kien: a.y_kien, ai_diem: a.diem, ai_ly_do: a.ly_do }); if (r.ngan === 'ngay') dauAi(db, cfg, r.id, a.diem, now()); ghiViec(db, 'nghien_cuu', `${s(r.symbol)}: ${a.y_kien === 'mua' ? 'nên mua' : 'nên bỏ'}, ${a.diem} điểm. ${a.ly_do}`, now(), { vao: a.vao, ra: a.ra, phi: phiAi(cfg, a) }); }); k++; }
     catch (e) { if (signal?.aborted) break; const u = e as { vao?: number; ra?: number }; if (u.vao) { db.update('tim_token', r.id, { ai_y_kien: 'loi' }); ghiViec(db, 'nghien_cuu', errText(e), now(), { muc: 'canh_bao', vao: u.vao, ra: u.ra, phi: phiAi(cfg, u) }); } else throw e; }
   }
   return k;
@@ -69,7 +69,7 @@ export function giamSat(db: DB, cfg: Config, now: number, batDau: number, bao: B
   if (!cfg.quy_ao.bat) return []; const out: [string, string][] = [], d = db.get('SELECT * FROM quy_dot WHERE dong_at IS NULL ORDER BY id DESC LIMIT 1'), tim = db.get('SELECT max(tim_at) a FROM tim_token')!.a ?? 0;
   if (now - Math.max(tim, batDau) > 2 * HOUR) out.push(['im_lang', 'Không tìm thấy token nào trong 2 giờ. Kiểm tra trang Nguồn.']);
   const cu = d ? db.get('SELECT count(*) n FROM quy_vi_the v JOIN gia_theo_doi g ON g.token_id=v.token_id WHERE v.dot_id=? AND v.dong_at IS NULL AND g.cuoi_at<?', d.id, now - 15 * MIN)!.n : 0; if (cu && now - batDau > 15 * MIN) out.push(['gia_cu', `${cu} lệnh đang giữ chưa có giá mới trong 15 phút.`]);
-  if (d && d.gia_tri < d.von * 0.6) out.push([`lo_${d.id}`, `Quỹ còn ${fmtUsd(String(d.gia_tri))}, đã mất hơn 40% vốn của đợt.`]);
+  if (d && d.gia_tri < d.von * 0.6) out.push([`lo_${d.id}`, `Quỹ còn ${fmtUsd(String(d.gia_tri))}, đã mất hơn 40% vốn ban đầu.`]);
   const nguon = db.all("SELECT source FROM source_status WHERE state='loi' AND failures>=5").map(x => x.source); if (nguon.length) out.push(['nguon', `Nguồn lỗi nhiều lần liên tiếp: ${nguon.join(', ')}.`]);
   // Chỉ ghi khi tình trạng đổi, không lặp lại cùng một cảnh báo mỗi phút.
   const cuTT: string[] = JSON.parse(db.setting('giam_sat') ?? '[]'), ma = out.map(x => x[0]);
@@ -79,8 +79,8 @@ export function giamSat(db: DB, cfg: Config, now: number, batDau: number, bao: B
 export function baoCao(db: DB, cfg: Config, now: number, bao: Bao): string | null {
   const tz = cfg.hien_thi.mui_gio, ngay = ngayCua(now, tz), gio = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(now));
   if (gio < cfg.tac_tu.gio_bao_cao || db.setting('bao_cao_ngay') === ngay) return null; const c = chiTieu(db, cfg, now); if (!c || now - c.bat_dau < HOUR) return null;
-  const n = db.get("SELECT count(*) mua FROM quy_vi_the WHERE mua_at>?", now - DAY)!.mua, b = db.get('SELECT count(*) n, coalesce(sum(lai),0) l FROM quy_vi_the WHERE dong_at>?', now - DAY)!, rr = db.get("SELECT count(*) n FROM tim_token WHERE quyet_dinh='rui_ro' AND tim_at>?", now - DAY)!.n;
-  const s = `Ngày ${c.ngay_thu}/${c.so_ngay} của đợt ${c.dot}: quỹ ${c.gia_tri.toFixed(0)} USD (x${c.x.toFixed(2)}, mục tiêu x${c.x_muc_tieu}), ${c.x5}/${c.x5_muc_tieu} token x5. ${c.kip ? 'Kịp tiến độ.' : 'Chậm so với tiến độ.'} 24 giờ qua: mua ${n}, bán hết ${b.n}, lãi đã chốt ${b.l < 0 ? '-' : ''}${fmtUsd(String(Math.abs(b.l)))}, chặn ${rr} token rủi ro. Chi phí AI hôm nay ${daTieu(db, cfg, now).toFixed(3)} USD.`;
+  const ng = giaTriNgan(db, cfg, c.dot), n = db.get("SELECT count(*) mua FROM quy_vi_the WHERE mua_at>?", now - DAY)!.mua, b = db.get('SELECT count(*) n, coalesce(sum(lai),0) l FROM quy_vi_the WHERE dong_at>?', now - DAY)!, rr = db.get("SELECT count(*) n FROM tim_token WHERE quyet_dinh='rui_ro' AND tim_at>?", now - DAY)!.n;
+  const s = `Ngày ${c.ngay_thu}/${c.so_ngay} của chu kỳ ${c.ky}: quỹ ${c.gia_tri.toFixed(0)} USD (x${c.x.toFixed(2)}, mục tiêu x${c.x_muc_tieu}), ${c.x5}/${c.x5_muc_tieu} token x5. Ngăn ngày ${ng.ngay.gia_tri.toFixed(0)}, tuần ${ng.tuan.gia_tri.toFixed(0)}, tháng ${ng.thang.gia_tri.toFixed(0)} USD. ${c.kip ? 'Kịp tiến độ.' : 'Chậm so với tiến độ.'} 24 giờ qua: mua ${n}, bán hết ${b.n}, lãi đã chốt ${b.l < 0 ? '-' : ''}${fmtUsd(String(Math.abs(b.l)))}, chặn ${rr} token rủi ro. Chi phí AI hôm nay ${daTieu(db, cfg, now).toFixed(3)} USD.`;
   db.tx(() => { db.setSetting('bao_cao_ngay', ngay); ghiViec(db, 'bao_cao', s, now, { muc: c.kip ? 'tin' : 'canh_bao' }); bao(`bao_cao:${ngay}`, `<b>Báo cáo quỹ ảo</b>\n${html(s)}`); }); return s;
 }
 export const donViec = (db: DB, now: number) => db.run('DELETE FROM tac_tu WHERE at<?', now - 60 * DAY).changes;

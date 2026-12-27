@@ -7,7 +7,7 @@ export type Row = Record<string, any>;
 export const dbPath = (mode: 'live' | 'demo') => path.join(DATA, `${mode}.db`);
 
 /** Mỗi phần tử là một phiên bản lược đồ. Chỉ thêm vào cuối, không sửa phần tử đã phát hành. */
-const MIGRATIONS = [`
+export const MIGRATIONS = [`
 CREATE TABLE tokens(
   id INTEGER PRIMARY KEY, chain TEXT NOT NULL, addr_key TEXT NOT NULL, address TEXT NOT NULL,
   symbol TEXT, name TEXT, decimals INTEGER, launchpad TEXT, creator TEXT,
@@ -122,7 +122,25 @@ CREATE TABLE cl_vi_the(id INTEGER PRIMARY KEY, ma TEXT NOT NULL, token_id INTEGE
 CREATE INDEX cl_mo ON cl_vi_the(token_id) WHERE dong_at IS NULL;
 CREATE INDEX cl_ma ON cl_vi_the(ma, mua_at);
 INSERT INTO bo_loc(tu_at, tham_so, tu_id, ly_do) SELECT unixepoch()*1000, json_set(tham_so, '$.giu_gio', 12), id, 'Bản 1.6.0: bán lệnh không tăng sau 12 giờ để vốn không bị kẹt' FROM bo_loc WHERE den_at IS NULL AND json_extract(tham_so, '$.giu_gio')=48;
-UPDATE bo_loc SET den_at=unixepoch()*1000 WHERE den_at IS NULL AND json_extract(tham_so, '$.giu_gio')=48;`];
+UPDATE bo_loc SET den_at=unixepoch()*1000 WHERE den_at IS NULL AND json_extract(tham_so, '$.giu_gio')=48;`, `
+CREATE TABLE quy_vi_the_moi(
+  id INTEGER PRIMARY KEY, dot_id INTEGER NOT NULL REFERENCES quy_dot(id), tim_id INTEGER NOT NULL REFERENCES tim_token(id), token_id INTEGER NOT NULL, bo_loc_id INTEGER NOT NULL,
+  mua_at INTEGER NOT NULL, gia_mua REAL NOT NULL, von REAL NOT NULL, so_luong REAL NOT NULL, con_lai REAL NOT NULL, muc_tieu_x REAL NOT NULL, dinh_x REAL NOT NULL, dinh_at INTEGER, dat_at INTEGER, buoc INTEGER NOT NULL,
+  thu_ve REAL NOT NULL, dong_at INTEGER, lai REAL, ly_do_ban TEXT, ngan TEXT NOT NULL DEFAULT 'ngay', luat TEXT);
+INSERT INTO quy_vi_the_moi SELECT id, dot_id, tim_id, token_id, bo_loc_id, mua_at, gia_mua, von, so_luong, con_lai, muc_tieu_x, dinh_x, dinh_at, dat_at, buoc, thu_ve, dong_at, lai, ly_do_ban, 'ngay', NULL FROM quy_vi_the;
+DROP TABLE quy_vi_the; ALTER TABLE quy_vi_the_moi RENAME TO quy_vi_the;
+CREATE INDEX quy_vi_the_mo ON quy_vi_the(token_id, dong_at);
+CREATE INDEX quy_vi_the_ngan ON quy_vi_the(dot_id, ngan, mua_at);
+ALTER TABLE tim_token ADD COLUMN ngan TEXT NOT NULL DEFAULT 'ngay';
+ALTER TABLE tim_token ADD COLUMN diem REAL;
+CREATE TABLE quy_ngan(dot_id INTEGER NOT NULL REFERENCES quy_dot(id), ma TEXT NOT NULL, tien_mat REAL NOT NULL, von_goc REAL NOT NULL, nhan REAL NOT NULL, chuyen REAL NOT NULL, lai_chot REAL NOT NULL, dinh_lai REAL NOT NULL, PRIMARY KEY(dot_id, ma));
+CREATE TABLE quy_chuyen(id INTEGER PRIMARY KEY, dot_id INTEGER NOT NULL REFERENCES quy_dot(id), at INTEGER NOT NULL, tu TEXT NOT NULL, den TEXT NOT NULL, usd REAL NOT NULL);
+CREATE TABLE quy_ky(id INTEGER PRIMARY KEY, dot_id INTEGER NOT NULL REFERENCES quy_dot(id), bat_dau INTEGER NOT NULL, ket_thuc INTEGER NOT NULL, dau REAL NOT NULL, cuoi REAL);
+CREATE TABLE theo_dau(token_id INTEGER PRIMARY KEY REFERENCES tokens(id), ngan TEXT NOT NULL, lan_dau INTEGER NOT NULL, lan_cuoi INTEGER NOT NULL, so_lan INTEGER NOT NULL, gia_dau REAL NOT NULL, gia REAL NOT NULL, tk_dau REAL NOT NULL, thanh_khoan REAL NOT NULL, von_hoa REAL NOT NULL, tuoi_ngay REAL NOT NULL, diem REAL NOT NULL, ly_do TEXT NOT NULL, trang_thai TEXT NOT NULL);
+UPDATE quy_dot SET ket_thuc=bat_dau+1296000000 WHERE dong_at IS NULL AND ket_thuc=bat_dau+604800000;
+INSERT INTO quy_ky(dot_id, bat_dau, ket_thuc, dau) SELECT id, bat_dau, ket_thuc, von FROM quy_dot WHERE dong_at IS NULL;
+INSERT INTO bo_loc(tu_at, tham_so, tu_id, ly_do) SELECT unixepoch()*1000, json_set(tham_so, '$.chot1_pt', 0.5, '$.chot2_x', 3, '$.giam_dinh2', 0.65, '$.co_lenh', 0.08, '$.toi_da_vi_the', 12, '$.moi_gio', 3), id, 'Bản 1.7.0: bộ này chỉ dùng cho ngăn ngày, chốt ở x2 và x3' FROM bo_loc WHERE den_at IS NULL;
+UPDATE bo_loc SET den_at=unixepoch()*1000 WHERE den_at IS NULL AND id<(SELECT max(id) FROM bo_loc);`];
 
 export class DB {
   sql: DatabaseSync;
@@ -137,10 +155,16 @@ export class DB {
     this.migrate();
   }
   private migrate(): void {
+    if (Number(this.get('PRAGMA user_version')!.user_version) >= MIGRATIONS.length) return this.buoc();
+    // Dựng lại một bảng đang được bảng khác trỏ tới thì phải tạm tắt kiểm tra khóa ngoại; kiểm tra lại toàn bộ trước khi ghi.
+    this.sql.exec('PRAGMA foreign_keys=OFF'); try { this.buoc(); } finally { this.sql.exec('PRAGMA foreign_keys=ON'); }
+  }
+  private buoc(): void {
     this.tx(() => {
       const v = Number(this.get('PRAGMA user_version')!.user_version);
       if (v > MIGRATIONS.length) throw new Error(`Cơ sở dữ liệu thuộc phiên bản mới hơn ứng dụng (${v})`);
       for (let i = v; i < MIGRATIONS.length; i++) { this.sql.exec(MIGRATIONS[i]!); this.sql.exec(`PRAGMA user_version=${i + 1}`); }
+      if (v && v < MIGRATIONS.length && this.sql.prepare('PRAGMA foreign_key_check').get()) throw new Error('Nâng cấp cơ sở dữ liệu làm lệch liên kết; đã giữ nguyên bản cũ');
     });
   }
   private st(q: string) { let s = this.cache.get(q); if (!s) { s = this.sql.prepare(q); this.cache.set(q, s); } return s; }

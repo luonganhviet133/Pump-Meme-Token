@@ -26,7 +26,8 @@ export const DEFAULTS = {
     di_ngang: { tang_7n: 0, giao_dich: 0, dai_hep: 70, gan_dinh: 30, bien_dong: 0 },
     bien_dong: { tang_7n: 0, giao_dich: 30, dai_hep: 0, gan_dinh: 0, bien_dong: 70 },
   },
-  quy_ao: { bat: true, von_usd: 1000, so_ngay: 7, muc_tieu_x: 5, so_token_muc_tieu: 10, gia_tri_muc_tieu_x: 5, phi_phan_tram: 1, truot_gia_phan_tram: 1, tu_toi_uu: true },
+  quy_ao: { bat: true, von_usd: 1000, so_ngay: 15, muc_tieu_x: 5, so_token_muc_tieu: 10, gia_tri_muc_tieu_x: 5, phi_phan_tram: 1, truot_gia_phan_tram: 1, tu_toi_uu: true,
+    chia_von: { ngay: 50, tuan: 30, thang: 20 }, nuoi: { ngay_sang_tuan: 30, ngay_sang_thang: 20, tuan_sang_thang: 30 } },
   tac_tu: { tham_dinh: true, nghien_cuu_ai: true, ngan_sach_usd_ngay: 0.3, gia_vao_usd_trieu: 0.3, gia_ra_usd_trieu: 1.2, gio_bao_cao: 8 },
   sao_luu: { tu_dong: false, moi_gio: 24, giu_ban: 3 },
   hien_thi: { mui_gio: 'Asia/Bangkok' },
@@ -112,13 +113,21 @@ export const NOTES: Record<string, string> = {
   'xep_hang.*.bien_dong': 'Trọng số của mức đổi giá trong ngày, đầy điểm khi đổi từ 20%',
   'quy_ao': 'Quỹ ảo: mua bán trên giấy bằng giá thật để đo bộ lọc. Không có lệnh thật',
   'quy_ao.bat': 'Tắt thì ngừng tìm, ngừng mua và ngừng theo dõi giá của quỹ ảo',
-  'quy_ao.von_usd': 'Vốn ảo đầu mỗi đợt. Áp dụng từ đợt sau',
-  'quy_ao.so_ngay': 'Độ dài một đợt. Hết đợt thì bán hết, chốt kết quả và mở đợt mới với vốn ban đầu',
+  'quy_ao.von_usd': 'Vốn ảo lúc mở quỹ. Đổi số này không ảnh hưởng quỹ đang chạy',
+  'quy_ao.so_ngay': 'Số ngày của một chu kỳ đo mục tiêu. Hết chu kỳ chỉ ghi kết quả rồi đo tiếp, không bán lệnh nào',
   'quy_ao.muc_tieu_x': 'Số lần tăng để một token được tính là đạt mục tiêu',
-  'quy_ao.so_token_muc_tieu': 'Số token đạt mục tiêu cần có mỗi đợt',
-  'quy_ao.gia_tri_muc_tieu_x': 'Số lần vốn cần nhân lên mỗi đợt',
+  'quy_ao.so_token_muc_tieu': 'Số token đạt mục tiêu cần có mỗi chu kỳ',
+  'quy_ao.gia_tri_muc_tieu_x': 'Số lần vốn cần nhân lên mỗi chu kỳ',
   'quy_ao.phi_phan_tram': 'Phí mỗi lần mua hoặc bán, gồm phí sàn và phí mạng ước tính',
   'quy_ao.truot_gia_phan_tram': 'Trượt giá do chậm trễ, cộng thêm vào phần trượt tính theo độ sâu pool',
+  'quy_ao.chia_von': 'Phần trăm vốn cho ba ngăn, tổng phải bằng 100. Áp dụng lúc mở quỹ',
+  'quy_ao.chia_von.ngay': 'Lướt trong ngày, chốt ở x2 và x3',
+  'quy_ao.chia_von.tuan': 'Giữ tới 14 ngày, nhắm x5',
+  'quy_ao.chia_von.thang': 'Giữ tới 30 ngày hoặc lâu hơn khi đang lãi, nhắm x10 trở lên',
+  'quy_ao.nuoi': 'Lấy ngắn nuôi dài: phần trăm lãi ròng mới được chuyển sang ngăn dài hơn. Phần còn lại ở lại ngăn cũ',
+  'quy_ao.nuoi.ngay_sang_tuan': 'Phần lãi ngăn ngày chuyển sang ngăn tuần',
+  'quy_ao.nuoi.ngay_sang_thang': 'Phần lãi ngăn ngày chuyển sang ngăn tháng',
+  'quy_ao.nuoi.tuan_sang_thang': 'Phần lãi ngăn tuần chuyển sang ngăn tháng',
   'quy_ao.tu_toi_uu': 'Tự đổi bộ lọc khi có bộ thắng trên dữ liệu kiểm chứng. Tắt thì chỉ ghi nhận xét',
   'tac_tu': 'Các tác tử làm việc cho quỹ ảo',
   'tac_tu.tham_dinh': 'Kiểm hợp đồng bằng GoPlus trước khi mua ảo. Token có dấu hiệu không bán được thì không mua',
@@ -175,6 +184,7 @@ export function validate(input: unknown): { cfg: Config; errors: string[] } {
   if (cfg.meme_rush.chu_ky_giay < 30) errors.push('meme_rush.chu_ky_giay: tối thiểu 30 giây');
   if (cfg.quy_ao.von_usd < 50) errors.push('quy_ao.von_usd: tối thiểu 50');
   if (cfg.quy_ao.so_ngay < 1) errors.push('quy_ao.so_ngay: tối thiểu 1');
+  { const { ngay, tuan, thang } = cfg.quy_ao.chia_von, u = cfg.quy_ao.nuoi; if (Math.abs(ngay + tuan + thang - 100) > 1e-6) errors.push('quy_ao.chia_von: tổng ba ngăn phải bằng 100'); if (u.ngay_sang_tuan + u.ngay_sang_thang > 100 || u.tuan_sang_thang > 100) errors.push('quy_ao.nuoi: không chuyển quá 100% lãi'); }
   if (cfg.quy_ao.muc_tieu_x <= 1) errors.push('quy_ao.muc_tieu_x: phải lớn hơn 1');
   for (const k of ['phi_phan_tram', 'truot_gia_phan_tram'] as const) if (cfg.quy_ao[k] >= 50) errors.push(`quy_ao.${k}: phải nhỏ hơn 50`);
   if (cfg.tac_tu.gio_bao_cao > 23) errors.push('tac_tu.gio_bao_cao: từ 0 đến 23');

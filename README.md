@@ -69,12 +69,13 @@ CSV nến cần các cột `time,open,high,low,close,volume`. `time` là ngày `
 Trang Quỹ ảo mua bán trên giấy bằng giá thật. Ứng dụng không có ví và không gửi lệnh nào.
 
 - **Tìm:** mỗi token mới có thanh khoản từ 5.000 USD, vốn hóa từ 5.000 USD, từ 20 holder và dưới 24 giờ tuổi được chấm theo bộ lọc đang dùng. Token bị loại cũng được theo dõi 7 ngày để biết bộ lọc đã bỏ lỡ gì.
-- **Mua:** mỗi đợt 7 ngày có 1.000 USD. Mỗi lệnh 4% quỹ và không quá 2% thanh khoản của pool, tối đa 25 lệnh cùng lúc, 6 lệnh mỗi giờ. Giá mua lấy mới từ DEX Screener sau khi token lọt vào danh sách.
-- **Bán:** chốt 40% ở x2, 30% ở x5, phần còn lại bán khi giảm 45% từ đỉnh. Cắt lỗ khi còn 55% giá mua, giữ tối đa 48 giờ. Pool còn dưới 1.000 USD thì bán hết theo số tiền thật sự rút được.
+- **Ba ngăn vốn:** ngày 50%, tuần 30%, tháng 20%. Lãi ròng mới của ngăn ngày chuyển 30% sang tuần và 20% sang tháng; lãi ngăn tuần chuyển 30% sang tháng. Quỹ chạy liên tục, chu kỳ 15 ngày chỉ để đo.
+- **Mua:** ngăn ngày 8% giá trị ngăn mỗi lệnh, tối đa 12 lệnh cùng lúc và 3 lệnh mỗi giờ. Ngăn tuần và tháng 10% mỗi lệnh, tối đa 10 lệnh, chỉ mua sau khi quan sát đủ lâu. Không lệnh nào quá 2% thanh khoản của pool.
+- **Bán:** ngăn ngày chốt 50% ở x2, 30% ở x3, bán sau 12 giờ nếu chưa chốt lần nào. Ngăn tuần chốt ở x2 và x5, chờ tối đa 14 ngày. Ngăn tháng chốt ở x3 và x10, chờ tối đa 30 ngày. Sau hai lần chốt, phần còn lại được giữ tới khi giảm sâu từ đỉnh. Pool còn dưới 1.000 USD thì bán hết theo số tiền thật sự rút được.
 - **Chi phí:** 1% phí và 1% trượt giá mỗi chiều, cộng phần trượt theo độ sâu pool.
 - **Tối ưu:** mỗi ngày thử khoảng 300 bộ lọc trên 70% dữ liệu cũ, rồi kiểm chứng bộ tốt nhất trên 30% dữ liệu mới hơn. Chỉ đổi khi lãi trung bình mỗi lệnh hơn rõ so với dao động ngẫu nhiên. Cần ít nhất 200 lượt tìm đã theo dõi đủ 24 giờ. Cỡ lệnh và số lệnh không tự tăng.
 
-Mục tiêu 10 token x5 và vốn x5 mỗi tuần là mức để đo, không phải kết quả được bảo đảm. Kết quả trên giấy thường tốt hơn thật: không tính lệnh thất bại, bot chen lệnh, thuế token hay token chặn bán.
+Mục tiêu 10 token x5 và vốn x5 mỗi chu kỳ là mức để đo, không phải kết quả được bảo đảm. Kết quả trên giấy thường tốt hơn thật: không tính lệnh thất bại, bot chen lệnh, thuế token hay token chặn bán.
 
 ## Cách hiểu số liệu
 

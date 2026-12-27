@@ -59,6 +59,8 @@ export async function solPrice(signal?: AbortSignal): Promise<string> {
 
 // ---- GeckoTerminal: nến ngày và pool Raydium mới ----
 export const GECKO_URL = 'https://api.geckoterminal.com/api/v2';
+/** Token đang được giao dịch nhiều nhất 24 giờ qua, gồm cả token đã nhiều ngày tuổi. */
+export const xuHuong = (signal?: AbortSignal) => (chain: Chain, trang: number): Promise<Row> => fetchJson(`${GECKO_URL}/networks/${chain}/trending_pools?page=${trang}&duration=24h&include=base_token`, { headers: { accept: 'application/json' }, limiter: gecko, signal, tries: 2 }) as Promise<Row>;
 const G = { accept: 'application/json;version=20230203' };
 export async function fetchDaily(chain: Chain, pool: string, token: string, limit = 180, signal?: AbortSignal): Promise<Candle[]> {
   const j = await fetchJson(`${GECKO_URL}/networks/${chain}/pools/${pool}/ohlcv/day?aggregate=1&limit=${limit}&currency=usd&token=${token}`, { headers: G, limiter: gecko, signal });

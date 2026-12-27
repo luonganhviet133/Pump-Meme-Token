@@ -2,23 +2,24 @@ import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { credibleLiquidity, fetchTokens } from './adapters/dex.ts';
 import { bangDau, dauGia, dauMua } from './dau-loai.ts';
+import { CAC_NGAN, LUAT, moNgan, MUC_TIEU, NGUNG_LO, thuNgan, xemDau, xemNgan, type Luat, type Ngan } from './ngan.ts';
 import { ghiViec, type HoiRuiRo } from './tac-tu.ts';
 import { DAY, HOUR, MIN, normAddr, type Chain } from './util.ts';
 
 /** Quỹ ảo: chỉ tính toán trên giấy bằng giá thật. Không có ví, không gửi lệnh nào ra ngoài. */
 export type ThamSo = {
   chi_da_chuyen: boolean; liq_min: number; liq_max: number; mc_min: number; mc_max: number; holder_min: number; top10_max: number; dev_max: number; tuoi_max: number; mua_ban_min: number; vol_liq_min: number;
-  cat_lo: number; chot1_x: number; chot1_pt: number; chot2_x: number; chot2_pt: number; giam_dinh: number; giu_gio: number; co_lenh: number; toi_da_vi_the: number; moi_gio: number;
+  cat_lo: number; chot1_x: number; chot1_pt: number; chot2_x: number; chot2_pt: number; giam_dinh: number; giam_dinh2: number; giu_gio: number; co_lenh: number; toi_da_vi_the: number; moi_gio: number;
 };
 /** Điểm khởi đầu, chọn từ khoảng hai giờ dữ liệu đầu tiên. Bước tối ưu mỗi ngày thay dần các số này. */
 export const BO_LOC_GOC: ThamSo = {
   chi_da_chuyen: true, liq_min: 8000, liq_max: 40000, mc_min: 10000, mc_max: 100000, holder_min: 20, top10_max: 50, dev_max: 2, tuoi_max: 1440, mua_ban_min: 0, vol_liq_min: 0,
-  cat_lo: 0.55, chot1_x: 2, chot1_pt: 0.4, chot2_x: 5, chot2_pt: 0.3, giam_dinh: 0.45, giu_gio: 12, co_lenh: 0.04, toi_da_vi_the: 25, moi_gio: 6,
+  cat_lo: 0.55, chot1_x: 2, chot1_pt: 0.5, chot2_x: 3, chot2_pt: 0.3, giam_dinh: 0.45, giam_dinh2: 0.65, giu_gio: 12, co_lenh: 0.08, toi_da_vi_the: 12, moi_gio: 3,
 };
 /** Các giá trị được thử khi tối ưu. Cỡ lệnh, số vị thế và số lệnh mỗi giờ giữ cố định để không tăng rủi ro một cách âm thầm. */
 const LUOI: Partial<Record<keyof ThamSo, (number | boolean)[]>> = {
   chi_da_chuyen: [true, false], liq_min: [5000, 8000, 12000, 20000], liq_max: [20000, 40000, 100000, 1e9], mc_min: [5000, 10000, 15000, 25000], mc_max: [40000, 100000, 300000, 3e6], holder_min: [20, 50, 100, 200, 400], top10_max: [20, 25, 30, 40, 50], dev_max: [0.1, 2, 5, 100],
-  tuoi_max: [5, 15, 60, 240, 1440], mua_ban_min: [0, 1, 1.2, 1.5, 2], vol_liq_min: [0, 1, 3, 10], cat_lo: [0.4, 0.5, 0.55, 0.65, 0.75], chot1_x: [1.5, 2, 3], chot1_pt: [0.2, 0.4, 0.6], chot2_x: [4, 5, 8], chot2_pt: [0.2, 0.3], giam_dinh: [0.3, 0.45, 0.6], giu_gio: [2, 6, 12, 24, 48],
+  tuoi_max: [5, 15, 60, 240, 1440], mua_ban_min: [0, 1, 1.2, 1.5, 2], vol_liq_min: [0, 1, 3, 10], cat_lo: [0.4, 0.5, 0.55, 0.65, 0.75], chot1_x: [1.5, 2, 3], chot1_pt: [0.2, 0.4, 0.6], chot2_x: [3, 4, 5, 8], chot2_pt: [0.2, 0.3], giam_dinh: [0.3, 0.45, 0.6], giam_dinh2: [0.45, 0.65, 0.75], giu_gio: [2, 6, 12, 24, 48],
 };
 export const RONG = { liq: 5000, mc: 5000, mc_max: 3e6, holder: 20, tuoi: 1440 }, BAC = [5000, 8000, 12000, 20000, 40000];
 const THEO_DOI = 7 * DAY, n = (v: unknown) => (v == null ? null : Number(v));
@@ -34,7 +35,7 @@ export function khopBan(sl: number, gia: number, tk: number, p: Phi): { gia: num
 export type ViThe = { gia: number; sl: number; con: number; dinh: number; buoc: number; mua_at: number };
 export type LenhBan = { sl: number; gia: number; ly_do: string; het: boolean };
 /** Luật bán dùng chung cho quỹ đang chạy và cho phép thử lại, nên hai bên không lệch nhau. */
-export function xetBan(v: ViThe, gia: number, tk: number, at: number, P: ThamSo): LenhBan[] {
+export function xetBan(v: ViThe, gia: number, tk: number, at: number, P: ThamSo | Luat): LenhBan[] {
   const out: LenhBan[] = [], x = gia / v.gia; v.dinh = Math.max(v.dinh, x);
   const ban = (sl: number, g: number, ly_do: string) => { sl = Math.min(sl, v.con); if (sl > 0) { v.con -= sl; if (v.con < v.sl * 1e-9) v.con = 0; out.push({ sl, gia: g, ly_do, het: v.con === 0 }); } };
   if (tk < 1000) { ban(v.con, gia, 'mat_thanh_khoan'); return out; }
@@ -42,7 +43,8 @@ export function xetBan(v: ViThe, gia: number, tk: number, at: number, P: ThamSo)
   if (v.buoc < 1 && x >= P.chot1_x) { v.buoc = 1; ban(v.sl * P.chot1_pt, v.gia * P.chot1_x, 'chot_lan_1'); }
   if (v.buoc === 1 && x >= P.chot2_x) { v.buoc = 2; ban(v.sl * P.chot2_pt, v.gia * P.chot2_x, 'chot_lan_2'); }
   if (v.buoc < 1 && x <= P.cat_lo) ban(v.con, gia, 'cat_lo');
-  else if (v.buoc >= 1 && x <= v.dinh * (1 - P.giam_dinh)) ban(v.con, gia, 'giam_tu_dinh');
+  // Sau lần chốt thứ hai vốn đã về, phần còn lại được chịu giảm sâu hơn để chờ x lớn.
+  else if (v.buoc >= 1 && x <= v.dinh * (1 - (v.buoc >= 2 ? P.giam_dinh2 ?? P.giam_dinh : P.giam_dinh))) ban(v.con, gia, 'giam_tu_dinh');
   // Chỉ bỏ lệnh ì ạch. Lệnh đã qua mốc chốt đầu thì để chạy tiếp theo luật giảm từ đỉnh.
   else if (v.buoc < 1 && at - v.mua_at >= P.giu_gio * HOUR) ban(v.con, gia, 'het_gio');
   return out;
@@ -69,31 +71,31 @@ export function boLoc(db: DB, now: number): { id: number; P: ThamSo } {
 // ---- Đợt quỹ ----
 export function dotQuy(db: DB, cfg: Config, now: number): Row | null {
   const d = db.get('SELECT * FROM quy_dot WHERE dong_at IS NULL ORDER BY id DESC LIMIT 1'), c = cfg.quy_ao;
-  if (d && now < d.ket_thuc) return d;
-  // Ứng dụng vừa mở lại sau khi tắt lâu: đo giá mới rồi mới chốt đợt, không chốt bằng giá cũ.
-  if (d && mo(db, d.id).some(v => now - (v.cuoi_at ?? 0) > 5 * MIN)) return null;
-  if (d) dongDot(db, cfg, d, now);
+  // Quỹ chạy liên tục: hết chu kỳ chỉ ghi kết quả, vì bán hết theo lịch sẽ cắt ngang các lệnh dài hạn.
+  if (d) { moNgan(db, cfg, d); return d; }
   if (!c.bat) return null;
-  const id = db.insert('quy_dot', { bat_dau: now, ket_thuc: now + c.so_ngay * DAY, von: c.von_usd, tien_mat: c.von_usd, gia_tri: c.von_usd }).id;
+  const id = db.insert('quy_dot', { bat_dau: now, ket_thuc: now + c.so_ngay * DAY, von: c.von_usd, tien_mat: c.von_usd, gia_tri: c.von_usd }).id; db.insert('quy_ky', { dot_id: id, bat_dau: now, ket_thuc: now + c.so_ngay * DAY, dau: c.von_usd }); moNgan(db, cfg, db.get('SELECT * FROM quy_dot WHERE id=?', id)!);
   db.insert('quy_gia_tri', { dot_id: id, at: now, gia_tri: c.von_usd, tien_mat: c.von_usd, vi_the: 0 }); return db.get('SELECT * FROM quy_dot WHERE id=?', id)!;
 }
 const mo = (db: DB, dot: number) => db.all('SELECT v.*, g.gia gia_nay, g.thanh_khoan tk_nay, g.cuoi_at FROM quy_vi_the v LEFT JOIN gia_theo_doi g ON g.token_id=v.token_id WHERE v.dot_id=? AND v.dong_at IS NULL', dot);
 /** Giá trị quỹ là tiền mặt cộng số tiền thu được nếu bán hết ngay, đã trừ phí và trượt giá. */
 export function dinhGia(db: DB, cfg: Config, dot: Row): { gia_tri: number; so: number } { const p = phiCua(cfg), vs = mo(db, dot.id); return { gia_tri: dot.tien_mat + vs.reduce((s, v) => s + khopBan(v.con_lai, v.gia_nay ?? v.gia_mua, v.tk_nay ?? 0, p).usd, 0), so: vs.length }; }
+export function giaTriNgan(db: DB, cfg: Config, dot: number): Record<Ngan, { tien_mat: number; gia_tri: number; so: number }> {
+  const p = phiCua(cfg), o = Object.fromEntries(CAC_NGAN.map(m => [m, { tien_mat: 0, gia_tri: 0, so: 0 }])) as Record<Ngan, { tien_mat: number; gia_tri: number; so: number }>; for (const n of db.all('SELECT ma, tien_mat FROM quy_ngan WHERE dot_id=?', dot)) o[n.ma as Ngan] = { tien_mat: n.tien_mat, gia_tri: n.tien_mat, so: 0 };
+  for (const v of mo(db, dot)) { const x = o[v.ngan as Ngan]; x.so++; x.gia_tri += khopBan(v.con_lai, v.gia_nay ?? v.gia_mua, v.tk_nay ?? 0, p).usd; } return o;
+}
 function ghiBan(db: DB, cfg: Config, v: Row, l: LenhBan, tk: number, at: number): void {
   const k = khopBan(l.sl, l.gia, tk, phiCua(cfg)), con = l.het ? 0 : v.con_lai - l.sl, thu = v.thu_ve + k.usd;
   db.insert('quy_khop', { vi_the_id: v.id, at, loai: 'ban', gia_tt: l.gia, gia_khop: k.gia, so_luong: l.sl, usd: k.usd, phi: k.phi, ly_do: l.ly_do });
   db.run('UPDATE quy_dot SET tien_mat=tien_mat+? WHERE id=?', k.usd, v.dot_id);
+  // Lãi được tính khi tiền thu về vượt tiền mua, kể cả lúc còn giữ một phần; lỗ chỉ tính khi bán hết.
+  thuNgan(db, cfg, v.dot_id, v.ngan, k.usd, Math.max(0, thu - v.von) - Math.max(0, v.thu_ve - v.von) + (l.het ? Math.min(0, thu - v.von) : 0), at);
   db.update('quy_vi_the', v.id, { con_lai: con, thu_ve: thu, ...(l.het && { dong_at: at, lai: thu - v.von, ly_do_ban: l.ly_do }) }); ghiViec(db, 'giao_dich', `Bán ảo ${l.het ? 'hết ' : 'một phần '}${tenToken(db, v.token_id)} thu ${k.usd.toFixed(2)} USD${l.het ? `, cả lệnh ${thu >= v.von ? 'lãi' : 'lỗ'} ${Math.abs(thu - v.von).toFixed(2)} USD` : ''}`, at); v.con_lai = con; v.thu_ve = thu;
-}
-function dongDot(db: DB, cfg: Config, d: Row, now: number): void {
-  db.tx(() => {
-    for (const v of mo(db, d.id)) ghiBan(db, cfg, v, { sl: v.con_lai, gia: v.gia_nay ?? v.gia_mua, ly_do: 'het_dot', het: true }, v.tk_nay ?? 0, now);
-    const e = db.get('SELECT * FROM quy_dot WHERE id=?', d.id)!; db.update('quy_dot', d.id, { gia_tri: e.tien_mat, dong_at: now }); db.insert('quy_gia_tri', { dot_id: d.id, at: now, gia_tri: e.tien_mat, tien_mat: e.tien_mat, vi_the: 0 }, 'OR REPLACE');
-  });
 }
 export function chupGiaTri(db: DB, cfg: Config, now: number): void {
   const d = dotQuy(db, cfg, now); if (!d) return; const g = dinhGia(db, cfg, d); db.update('quy_dot', d.id, { gia_tri: g.gia_tri });
+  // Ứng dụng vừa mở lại sau khi tắt lâu: chờ giá mới rồi mới chốt chu kỳ.
+  if (now >= d.ket_thuc && !mo(db, d.id).some(v => now - (v.cuoi_at ?? 0) > 5 * MIN)) db.tx(() => { const kt = now + cfg.quy_ao.so_ngay * DAY; db.run('UPDATE quy_ky SET cuoi=?, ket_thuc=? WHERE dot_id=? AND cuoi IS NULL', g.gia_tri, now, d.id); db.insert('quy_ky', { dot_id: d.id, bat_dau: now, ket_thuc: kt, dau: g.gia_tri }); db.update('quy_dot', d.id, { ket_thuc: kt }); });
   if (now - (db.get('SELECT max(at) a FROM quy_gia_tri WHERE dot_id=?', d.id)!.a ?? 0) >= 10 * MIN) db.insert('quy_gia_tri', { dot_id: d.id, at: now, gia_tri: g.gia_tri, tien_mat: d.tien_mat, vi_the: g.so }, 'OR IGNORE');
 }
 
@@ -116,7 +118,7 @@ export function ungVien(db: DB, obsIds: number[]): Row[] {
     const o = db.get('SELECT o.*, t.chain, t.stage, t.created_at, t.first_seen_at, t.reverted tr FROM observations o JOIN tokens t ON t.id=o.token_id WHERE o.id=?', id); if (!o || o.tr) continue;
     const r: Row = { token_id: o.token_id, chain: o.chain, giai_doan: o.stage, gia: n(o.price_usd), von_hoa: n(o.mcap_usd), thanh_khoan: n(o.liq_ok_usd), volume: n(o.volume_usd), holder: o.holders, top10: n(o.top10_pct), dev_pct: n(o.dev_pct), mua_rong: n(o.net_buy_usd), ty_le_mua: o.buys == null || o.sells == null ? null : o.buys / Math.max(1, o.sells), tuoi_phut: (o.observed_at - (o.created_at ?? o.first_seen_at)) / MIN };
     if (!r.gia || !(r.thanh_khoan >= RONG.liq) || !(r.von_hoa >= RONG.mc && r.von_hoa <= RONG.mc_max) || !(r.holder >= RONG.holder) || r.tuoi_phut > RONG.tuoi) continue;
-    r.bac = bacCua(r.thanh_khoan); if ((db.get('SELECT max(bac) b FROM tim_token WHERE token_id=?', o.token_id)?.b ?? 0) >= r.bac) continue;
+    r.bac = bacCua(r.thanh_khoan); if ((db.get('SELECT max(bac) b FROM tim_token WHERE token_id=? AND ngan=\'ngay\'', o.token_id)?.b ?? 0) >= r.bac) continue;
     out.push(r);
   }
   return out;
@@ -134,6 +136,10 @@ export async function tim(db: DB, cfg: Config, obsIds: number[], chain: Chain, h
   kq.bo = all.length - uv.length; if (!uv.length) return kq;
   const g = await hoi(chain, uv.map(u => u.token_id)); return { ...kq, ...nhanTim(db, cfg, uv, g, now()) };
 }
+export function moTheoDoi(db: DB, id: number, gia: number, tk: number, at: number, bao: number): void {
+  db.run('INSERT INTO gia_theo_doi(token_id,tu_at,den_at,cuoi_at,gia,thanh_khoan,luu_at,luu_gia) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(token_id) DO UPDATE SET den_at=max(den_at,excluded.den_at), cuoi_at=excluded.cuoi_at, gia=excluded.gia, thanh_khoan=excluded.thanh_khoan, luu_at=excluded.luu_at, luu_gia=excluded.luu_gia, thieu=0, cho_gia=NULL', id, at, at + bao, at, gia, tk, at, gia);
+  db.insert('tim_gia', { token_id: id, at, gia, thanh_khoan: tk }, 'OR IGNORE');
+}
 export function nhanTim(db: DB, cfg: Config, uv: Row[], g: Gia, at: number): { tim: number; mua: number } {
   const kq = { tim: 0, mua: 0 };
   db.tx(() => {
@@ -142,27 +148,27 @@ export function nhanTim(db: DB, cfg: Config, uv: Row[], g: Gia, at: number): { t
       const q = g.get(u.token_id); if (!q) continue; const lech = q.gia / u.gia; if (lech > 1.5 || lech < 0.67) continue; // hai nguồn không cùng nói về một giá
       const { chain: _, rui_ro, ...r } = u; r.rui_ro = rui_ro ? JSON.stringify(rui_ro) : null; Object.assign(r, { von_hoa: r.von_hoa * lech, gia: q.gia, thanh_khoan: q.tk ?? r.thanh_khoan });
       const x = xetLoc(r, b.P), id = db.insert('tim_token', { ...r, bo_loc_id: b.id, tim_at: at, dat: +x.dat, ly_do: JSON.stringify(x.ly_do), muc_tieu_x: cfg.quy_ao.muc_tieu_x, quyet_dinh: 'bo_loc_loai', x_nay: 1, dinh_x: 1, dinh_at: at, day_x: 1, mau: 1, cuoi_at: at }).id; kq.tim++;
-      db.run('INSERT INTO gia_theo_doi(token_id,tu_at,den_at,cuoi_at,gia,thanh_khoan,luu_at,luu_gia) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(token_id) DO UPDATE SET den_at=excluded.den_at, cuoi_at=excluded.cuoi_at, gia=excluded.gia, thanh_khoan=excluded.thanh_khoan, luu_at=excluded.luu_at, luu_gia=excluded.luu_gia, thieu=0, cho_gia=NULL', r.token_id, at, at + THEO_DOI, at, r.gia, r.thanh_khoan, at, r.gia);
-      db.insert('tim_gia', { token_id: r.token_id, at, gia: r.gia, thanh_khoan: r.thanh_khoan }, 'OR IGNORE');
+      moTheoDoi(db, r.token_id, r.gia, r.thanh_khoan, at, THEO_DOI);
       if (!rui_ro?.chan.length) dauMua(db, cfg, r, id, at);
-      if (x.dat) { const m = rui_ro?.chan.length ? 'rui_ro' : mua(db, cfg, dot, b, id, r, at); if (m === 'rui_ro') ghiViec(db, 'rui_ro', `Chặn ${tenToken(db, r.token_id)}: ${rui_ro.chan.join(', ')}`, at); db.update('tim_token', id, { quyet_dinh: m }); if (m === 'mua') kq.mua++; }
+      if (x.dat) { const m = rui_ro?.chan.length ? 'rui_ro' : mua(db, cfg, dot, 'ngay', id, r.token_id, r.gia, r.thanh_khoan, at); if (m === 'rui_ro') ghiViec(db, 'rui_ro', `Chặn ${tenToken(db, r.token_id)}: ${rui_ro.chan.join(', ')}`, at); db.update('tim_token', id, { quyet_dinh: m }); if (m === 'mua') kq.mua++; }
     }
   });
   if (kq.tim) ghiViec(db, 'san_token', `Xét ${kq.tim} token trên ${uv[0]!.chain}, mua ảo ${kq.mua}`, at);
   return kq;
 }
 const tenToken = (db: DB, id: number): string => db.get('SELECT symbol s, address a FROM tokens WHERE id=?', id)!.s || `token ${id}`;
-function mua(db: DB, cfg: Config, dot: Row | null, b: { id: number; P: ThamSo }, timId: number, r: Row, at: number): string {
-  if (!dot) return 'cho_chot_dot'; const P = b.P;
-  if (db.get('SELECT 1 FROM quy_vi_the WHERE dot_id=? AND token_id=?', dot.id, r.token_id)) return 'da_mua_trong_dot';
-  // Gần hết đợt thì vị thế mới không đủ thời gian đạt mục tiêu.
-  if (dot.ket_thuc - at < 6 * HOUR) return 'sap_het_dot';
-  if (db.get('SELECT count(*) n FROM quy_vi_the WHERE dot_id=? AND dong_at IS NULL', dot.id)!.n >= P.toi_da_vi_the) return 'du_vi_the';
-  if (db.get('SELECT count(*) n FROM quy_vi_the WHERE dot_id=? AND mua_at>?', dot.id, at - HOUR)!.n >= P.moi_gio) return 'du_lenh_gio';
-  const tien = db.get('SELECT tien_mat t FROM quy_dot WHERE id=?', dot.id)!.t, co = Math.min(dinhGia(db, cfg, { ...dot, tien_mat: tien }).gia_tri * P.co_lenh, r.thanh_khoan * 0.02, tien); if (co < 5) return 'het_tien';
-  const k = khopMua(co, r.gia, r.thanh_khoan, phiCua(cfg));
-  const id = db.insert('quy_vi_the', { dot_id: dot.id, tim_id: timId, token_id: r.token_id, bo_loc_id: b.id, mua_at: at, gia_mua: k.gia, von: co, so_luong: k.sl, con_lai: k.sl, muc_tieu_x: cfg.quy_ao.muc_tieu_x, dinh_x: r.gia / k.gia, dinh_at: at, buoc: 0, thu_ve: 0 }).id;
-  db.insert('quy_khop', { vi_the_id: id, at, loai: 'mua', gia_tt: r.gia, gia_khop: k.gia, so_luong: k.sl, usd: co, phi: k.phi, ly_do: 'dat_bo_loc' }); db.run('UPDATE quy_dot SET tien_mat=tien_mat-? WHERE id=?', co, dot.id); ghiViec(db, 'giao_dich', `Mua ảo ${tenToken(db, r.token_id)} ${co.toFixed(2)} USD`, at); return 'mua';
+/** Dùng chung cho cả ba ngăn. Không có `timId` thì chỉ hỏi xem còn mua được không. */
+export function mua(db: DB, cfg: Config, dot: Row | null, ngan: Ngan, timId: number | null, tokenId: number, gia: number, tk: number, at: number): string {
+  if (!dot) return 'het_tien'; const b = boLoc(db, at), L: Luat = ngan === 'ngay' ? b.P : LUAT[ngan], dem = (ms: number) => db.get('SELECT count(*) n FROM quy_vi_the WHERE dot_id=? AND ngan=? AND mua_at>?', dot.id, ngan, at - ms)!.n;
+  // Không mua chồng token đang giữ ở bất kỳ ngăn nào, và không quay lại một token vừa mua trong 7 ngày.
+  if (db.get('SELECT 1 FROM quy_vi_the WHERE dot_id=? AND token_id=? AND (dong_at IS NULL OR (ngan=? AND mua_at>?))', dot.id, tokenId, ngan, at - 7 * DAY)) return 'da_mua_trong_dot';
+  const n = giaTriNgan(db, cfg, dot.id)[ngan]; if (n.so >= L.toi_da_vi_the) return 'du_vi_the';
+  if (L.moi_gio && dem(HOUR) >= L.moi_gio) return 'du_lenh_gio'; if (L.moi_ngay && dem(DAY) >= L.moi_ngay) return 'du_lenh_ngay';
+  if (-db.get('SELECT coalesce(sum(lai),0) l FROM quy_vi_the WHERE dot_id=? AND ngan=? AND dong_at>?', dot.id, ngan, at - DAY)!.l > n.gia_tri * NGUNG_LO) return 'ngan_tam_nghi';
+  const co = Math.min(n.gia_tri * L.co_lenh, tk * 0.02, n.tien_mat); if (co < 5) return 'het_tien'; if (timId === null) return 'mua';
+  const k = khopMua(co, gia, tk, phiCua(cfg)), id = db.insert('quy_vi_the', { dot_id: dot.id, tim_id: timId, token_id: tokenId, bo_loc_id: b.id, ngan, luat: ngan === 'ngay' ? null : JSON.stringify(L), mua_at: at, gia_mua: k.gia, von: co, so_luong: k.sl, con_lai: k.sl, muc_tieu_x: MUC_TIEU[ngan], dinh_x: gia / k.gia, dinh_at: at, buoc: 0, thu_ve: 0 }).id;
+  db.insert('quy_khop', { vi_the_id: id, at, loai: 'mua', gia_tt: gia, gia_khop: k.gia, so_luong: k.sl, usd: co, phi: k.phi, ly_do: 'dat_bo_loc' }); db.run('UPDATE quy_dot SET tien_mat=tien_mat-? WHERE id=?', co, dot.id); db.run('UPDATE quy_ngan SET tien_mat=tien_mat-? WHERE dot_id=? AND ma=?', co, dot.id, ngan);
+  ghiViec(db, 'giao_dich', `Mua ảo ${tenToken(db, tokenId)} ${co.toFixed(2)} USD, ngăn ${{ ngay: 'ngày', tuan: 'tuần', thang: 'tháng' }[ngan]}`, at); return 'mua';
 }
 
 // ---- Theo dõi giá và bán ----
@@ -176,13 +182,13 @@ export function ghiGia(db: DB, cfg: Config, tokenId: number, gia: number, tk0: n
     db.run('UPDATE gia_theo_doi SET gia=?, thanh_khoan=?, cuoi_at=?, cho_gia=NULL, thieu=0, luu_at=?, luu_gia=? WHERE token_id=?', gia, tk, at, luu ? at : g.luu_at, luu ? gia : g.luu_gia, tokenId);
     if (luu) db.insert('tim_gia', { token_id: tokenId, at, gia, thanh_khoan: tk }, 'OR REPLACE');
     for (const r of db.all('SELECT * FROM tim_token WHERE token_id=? AND dong_at IS NULL', tokenId)) {
-      const x = gia / r.gia, u: Row = { x_nay: x, day_x: Math.min(r.day_x, x), mau: r.mau + 1, cuoi_at: at }; if (tk >= 1000 && x > r.dinh_x) { u.dinh_x = x; u.dinh_at = at; }
+      const han = r.ngan === 'ngay' ? THEO_DOI : 30 * DAY, x = gia / r.gia, u: Row = { x_nay: x, day_x: Math.min(r.day_x, x), mau: r.mau + 1, cuoi_at: at }; if (tk >= 1000 && x > r.dinh_x) { u.dinh_x = x; u.dinh_at = at; }
       for (const m of [2, 5, 10]) if (tk >= 1000 && x >= m && r[`x${m}_at`] == null) u[`x${m}_at`] = at;
       const d = u.dinh_x ?? r.dinh_x, chet = tk < 500 && at - r.tim_at > 6 * HOUR;
-      if (chet || at - r.tim_at >= THEO_DOI) { u.dong_at = at; u.ket_qua = d >= 10 ? 'x10' : d >= 5 ? 'x5' : d >= 2 ? 'x2' : chet ? 'chet' : 'khong_dat'; }
+      if (chet || at - r.tim_at >= han) { u.dong_at = at; u.ket_qua = d >= 10 ? 'x10' : d >= 5 ? 'x5' : d >= 2 ? 'x2' : chet ? 'chet' : 'khong_dat'; }
       db.update('tim_token', r.id, u);
     }
-    for (const v of db.all('SELECT v.*, b.tham_so FROM quy_vi_the v JOIN bo_loc b ON b.id=v.bo_loc_id WHERE v.token_id=? AND v.dong_at IS NULL', tokenId)) {
+    for (const v of db.all('SELECT v.*, coalesce(v.luat, b.tham_so) tham_so FROM quy_vi_the v LEFT JOIN bo_loc b ON b.id=v.bo_loc_id WHERE v.token_id=? AND v.dong_at IS NULL', tokenId)) {
       const { tham_so, ...h } = v, s: ViThe = { gia: v.gia_mua, sl: v.so_luong, con: v.con_lai, dinh: v.dinh_x, buoc: v.buoc, mua_at: v.mua_at }, ls = xetBan(s, gia, tk, at, { ...BO_LOC_GOC, ...JSON.parse(tham_so) }), x = gia / v.gia_mua;
       db.update('quy_vi_the', v.id, { buoc: s.buoc, ...(s.dinh > v.dinh_x && { dinh_x: s.dinh, dinh_at: at }), ...(x >= v.muc_tieu_x && v.dat_at == null && { dat_at: at }) }); for (const l of ls) ghiBan(db, cfg, h, l, tk, at);
     }
@@ -216,7 +222,7 @@ export async function theoDoi(db: DB, cfg: Config, hoi: HoiGia, now: () => numbe
 /** `duong` xếp phẳng từng bộ ba: lúc đo, giá, thanh khoản. Mảng số để hàng triệu mẫu giá vẫn vừa bộ nhớ. */
 type Mau = Row & { duong: Float64Array };
 export function docMau(db: DB, now: number, ngay = 14): Mau[] {
-  const rs = db.all("SELECT * FROM tim_token WHERE tim_at<=? AND tim_at>? AND quyet_dinh<>'rui_ro' ORDER BY tim_at, id", now - DAY, now - ngay * DAY), m = new Map<number, Mau['duong']>();
+  const rs = db.all("SELECT * FROM tim_token WHERE tim_at<=? AND tim_at>? AND quyet_dinh<>'rui_ro' AND ngan='ngay' ORDER BY tim_at, id", now - DAY, now - ngay * DAY), m = new Map<number, Mau['duong']>();
   return rs.map(r => { let d = m.get(r.token_id); if (!d) { d = Float64Array.from(db.all('SELECT at, gia, thanh_khoan FROM tim_gia WHERE token_id=? AND at<=? ORDER BY at', r.token_id, now).flatMap(x => [x.at, x.gia, x.thanh_khoan ?? 0])); m.set(r.token_id, d); } return { ...r, duong: d }; });
 }
 /** Kết quả của từng lệnh nếu bộ lọc này được dùng: số nhân vốn sau phí. Mỗi token chỉ mua một lần. */
@@ -268,9 +274,9 @@ export const donGia = (db: DB, now: number) => db.run('DELETE FROM tim_gia WHERE
 
 /** Tiến độ của đợt đang chạy. Vốn được so theo đường tăng đều theo cấp số nhân tới mục tiêu. */
 export function chiTieu(db: DB, cfg: Config, now: number): Row | null {
-  const d = db.get('SELECT * FROM quy_dot WHERE dong_at IS NULL ORDER BY id DESC LIMIT 1'), c = cfg.quy_ao; if (!d) return null;
-  const phan = Math.min(1, (now - d.bat_dau) / (d.ket_thuc - d.bat_dau)), x = d.gia_tri / d.von, x5 = db.get('SELECT count(DISTINCT token_id) n FROM tim_token WHERE dat=1 AND x5_at IS NOT NULL AND tim_at>=?', d.bat_dau)!.n, xCan = c.gia_tri_muc_tieu_x ** phan, x5Can = c.so_token_muc_tieu * phan;
-  return { dot: d.id, bat_dau: d.bat_dau, ngay_thu: Math.floor((now - d.bat_dau) / DAY) + 1, so_ngay: Math.round((d.ket_thuc - d.bat_dau) / DAY), gia_tri: d.gia_tri, x, x_muc_tieu: c.gia_tri_muc_tieu_x, x_can: xCan, x5, x5_muc_tieu: c.so_token_muc_tieu, x5_can: x5Can, kip: phan < 0.05 || x >= xCan && x5 >= Math.floor(x5Can) };
+  const d = db.get('SELECT * FROM quy_dot WHERE dong_at IS NULL ORDER BY id DESC LIMIT 1'), k = d && db.get('SELECT * FROM quy_ky WHERE dot_id=? AND cuoi IS NULL', d.id), c = cfg.quy_ao; if (!d || !k) return null;
+  const phan = Math.min(1, (now - k.bat_dau) / (k.ket_thuc - k.bat_dau)), x = d.gia_tri / k.dau, x5 = db.get('SELECT count(DISTINCT token_id) n FROM tim_token WHERE dat=1 AND x5_at>=?', k.bat_dau)!.n, xCan = c.gia_tri_muc_tieu_x ** phan, x5Can = c.so_token_muc_tieu * phan;
+  return { dot: d.id, ky: db.get('SELECT count(*) n FROM quy_ky WHERE dot_id=?', d.id)!.n, bat_dau: k.bat_dau, ket_thuc: k.ket_thuc, dau: k.dau, ngay_thu: Math.floor((now - k.bat_dau) / DAY) + 1, so_ngay: Math.round((k.ket_thuc - k.bat_dau) / DAY), gia_tri: d.gia_tri, x, x_muc_tieu: c.gia_tri_muc_tieu_x, x_can: xCan, x5, x5_muc_tieu: c.so_token_muc_tieu, x5_can: x5Can, kip: phan < 0.05 || x >= xCan && x5 >= Math.floor(x5Can) };
 }
 
 // ---- Dữ liệu cho trang Quỹ ảo ----
@@ -285,13 +291,16 @@ export function xemQuy(db: DB, cfg: Config, q: { tab?: string | null; loc?: stri
     const w = ({ dat: 'AND m.dat=1', x5: 'AND m.x5_at IS NOT NULL', lo: 'AND m.x5_at IS NOT NULL AND m.dat=0' } as Row)[q.loc ?? 'dat'] ?? '';
     out.tim = db.all(`SELECT m.*, ${tk} FROM tim_token m JOIN tokens t ON t.id=m.token_id WHERE m.tim_at BETWEEN ? AND ? ${w} ORDER BY m.id DESC LIMIT 300`, d.bat_dau, den).map(r => ({ ...r, ly_do: JSON.parse(r.ly_do) }));
   } else if (q.tab === 'loc') {
-    out.cac_bo = db.all('SELECT b.*, (SELECT count(*) FROM quy_vi_the v WHERE v.bo_loc_id=b.id) so_mua, (SELECT count(*) FROM quy_vi_the v WHERE v.bo_loc_id=b.id AND v.dat_at IS NOT NULL) so_dat, (SELECT sum(lai) FROM quy_vi_the v WHERE v.bo_loc_id=b.id) lai FROM bo_loc b ORDER BY id DESC').map(b => ({ ...b, tham_so: { ...BO_LOC_GOC, ...JSON.parse(b.tham_so) } }));
+    out.cac_bo = db.all("SELECT b.*, (SELECT count(*) FROM quy_vi_the v WHERE v.ngan='ngay' AND v.bo_loc_id=b.id) so_mua, (SELECT count(*) FROM quy_vi_the v WHERE v.ngan='ngay' AND v.bo_loc_id=b.id AND v.dat_at IS NOT NULL) so_dat, (SELECT sum(lai) FROM quy_vi_the v WHERE v.ngan='ngay' AND v.bo_loc_id=b.id) lai FROM bo_loc b ORDER BY id DESC").map(b => ({ ...b, tham_so: { ...BO_LOC_GOC, ...JSON.parse(b.tham_so) } }));
     out.toi_uu = db.all('SELECT * FROM toi_uu ORDER BY at DESC LIMIT 60').map(x => ({ ...x, chi_tiet: JSON.parse(x.chi_tiet) }));
-    out.san_sang = { co: db.get('SELECT count(*) n FROM tim_token WHERE tim_at<=? AND tim_at>?', now - DAY, now - 14 * DAY)!.n, can: TOI_THIEU.mau };
+    out.san_sang = { co: db.get('SELECT count(*) n FROM tim_token WHERE ngan=\'ngay\' AND tim_at<=? AND tim_at>?', now - DAY, now - 14 * DAY)!.n, can: TOI_THIEU.mau };
+  } else if (q.tab === 'san') {
+    out.san = xemDau(db);
   } else if (q.tab === 'dau') {
     out.bang = bangDau(db, now); out.tu = db.get('SELECT min(mua_at) a FROM cl_vi_the')!.a;
   } else if (q.tab !== 'tac-tu') {
     const p = phiCua(cfg); out.dang_giu = db.all(`SELECT v.*, ${tk}, g.gia gia_nay, g.thanh_khoan tk_nay, g.cuoi_at FROM quy_vi_the v JOIN tokens t ON t.id=v.token_id LEFT JOIN gia_theo_doi g ON g.token_id=v.token_id WHERE v.dot_id=? AND v.dong_at IS NULL ORDER BY v.id DESC`, d.id).map(v => { const b = khopBan(v.con_lai, v.gia_nay ?? v.gia_mua, v.tk_nay ?? 0, p).usd; return { ...v, dang_co: b, lai_tam: v.thu_ve + b - v.von, x_nay: v.gia_nay == null ? null : v.gia_nay / v.gia_mua }; });
+    out.ngan = xemNgan(db, cfg, d); out.chuyen = db.all('SELECT * FROM quy_chuyen WHERE dot_id=? ORDER BY id DESC LIMIT 30', d.id); out.ky = db.all('SELECT * FROM quy_ky WHERE dot_id=? ORDER BY id DESC', d.id); out.chi_tieu = chiTieu(db, cfg, now);
     out.duong = db.all('SELECT at, gia_tri, tien_mat, vi_the FROM quy_gia_tri WHERE dot_id=? ORDER BY at', d.id);
     const ngay = new Map<string, Row>(), o = (t: number) => { const k = ngayCua(t, tz); return ngay.get(k) ?? ngay.set(k, { ngay: k, tim: 0, dat: 0, mua: 0, ban: 0, x5: 0, lai: 0, gia_tri: null }).get(k)!; };
     for (const r of db.all('SELECT tim_at, dat, x5_at FROM tim_token WHERE tim_at BETWEEN ? AND ?', d.bat_dau, den)) { const x = o(r.tim_at); x.tim++; x.dat += r.dat; }

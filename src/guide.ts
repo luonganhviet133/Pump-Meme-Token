@@ -12,8 +12,8 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.6.0';
-const V1 = '1.0.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
+export const BAN = '1.7.0';
+const V1 = '1.0.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
 
@@ -132,17 +132,23 @@ export const THONG_SO: ThongSo[] = [
     ['quy_vi_the.muc_tieu_x quy_vi_the.dat_at quy_vi_the.dinh_x quy_vi_the.dinh_at', 'Mục tiêu của lệnh', 'Mục tiêu, lúc đạt và đỉnh, tính từ giá mua đã khớp.', 'Khác với x của lượt tìm vì tính từ giá mua, không phải giá hiển thị.', TINH, 'Quỹ ảo', B13],
     ['quy_vi_the.thu_ve quy_vi_the.dong_at quy_vi_the.lai quy_vi_the.ly_do_ban', 'Kết quả của lệnh', 'Tổng tiền thu về, lúc bán hết, lãi hoặc lỗ và lý do bán cuối cùng.', 'Đây là kết quả đã trừ phí và trượt giá.', TINH, 'Quỹ ảo', B13],
     ['quy_khop.at quy_khop.loai quy_khop.gia_tt quy_khop.gia_khop quy_khop.so_luong quy_khop.usd quy_khop.phi quy_khop.ly_do', 'Sổ lệnh', 'Từng lần mua và bán ảo: giá thị trường, giá khớp, số lượng, tiền, phí, lý do.', 'Sổ không sửa, không xóa được.', TINH, 'Quỹ ảo', B13],
-    ['quy_dot.bat_dau quy_dot.ket_thuc quy_dot.von quy_dot.tien_mat quy_dot.gia_tri quy_dot.dong_at quy_gia_tri.at quy_gia_tri.gia_tri quy_gia_tri.tien_mat quy_gia_tri.vi_the', 'Đợt quỹ và giá trị quỹ', 'Mỗi đợt bắt đầu lại với vốn ban đầu. Giá trị là tiền mặt cộng số thu được nếu bán hết ngay.', 'So với mục tiêu của đợt. Giá trị đã trừ phí bán.', TINH, 'Quỹ ảo', B13],
+    ['quy_dot.bat_dau quy_dot.ket_thuc quy_dot.von quy_dot.tien_mat quy_dot.gia_tri quy_dot.dong_at quy_gia_tri.at quy_gia_tri.gia_tri quy_gia_tri.tien_mat quy_gia_tri.vi_the', 'Quỹ và giá trị quỹ', 'Quỹ chạy liên tục; ket_thuc là lúc hết chu kỳ đo hiện tại. Giá trị là tiền mặt cộng số thu được nếu bán hết ngay.', 'So với mục tiêu của chu kỳ. Giá trị đã trừ phí bán.', TINH, 'Quỹ ảo', B13],
     ['bo_loc.tu_at bo_loc.den_at bo_loc.tham_so bo_loc.tu_id bo_loc.ly_do', 'Phiên bản bộ lọc', 'Bộ ngưỡng, thời gian dùng, bộ trước đó và lý do thay.', 'So kết quả giữa các phiên bản.', TINH, 'Quỹ ảo', B13],
     ['toi_uu.ngay toi_uu.at toi_uu.so_mau toi_uu.so_x5 toi_uu.cu_id toi_uu.moi_id toi_uu.ket_luan toi_uu.chi_tiet', 'Nhật ký tối ưu', 'Mỗi ngày: số lượt tìm đã dùng, số token x5, bộ cũ, bộ mới nếu có, kết luận và số liệu so sánh.', 'Xem vì sao bộ lọc được đổi hoặc giữ.', TINH, 'Quỹ ảo', B13],
     ['tim_gia.at tim_gia.gia tim_gia.thanh_khoan gia_theo_doi.tu_at gia_theo_doi.den_at gia_theo_doi.cuoi_at gia_theo_doi.gia gia_theo_doi.thanh_khoan gia_theo_doi.cho_gia gia_theo_doi.thieu gia_theo_doi.luu_at gia_theo_doi.luu_gia', 'Đường giá để thử lại', 'Giá và thanh khoản sau lúc tìm. Giá nhảy trên 4 lần hoặc rơi trên 80% phải có mẫu thứ hai xác nhận (cho_gia).', 'Dữ liệu để thử bộ lọc khác trên cùng quá khứ. Giữ 22 ngày.', DX, 'Dữ liệu lưu', B13],
     ['tim_token.rui_ro', 'Thẩm định hợp đồng', 'Dấu hiệu bị chặn và điều cần lưu ý: không bán được, đóng băng ví, in thêm token, thuế cao.', 'Có dấu hiệu bị chặn thì quỹ không mua. Trống nghĩa là nguồn chưa có dữ liệu.', 'GoPlus', 'Quỹ ảo', B14],
     ['tim_token.ai_y_kien tim_token.ai_diem tim_token.ai_ly_do', 'Ý kiến AI', 'AI khuyên mua hay bỏ, điểm 0 đến 100 và lý do, ghi trước khi biết kết quả.', 'So hai nhóm sau 24 giờ ở tab Tác tử. AI chưa quyết định lệnh.', 'Dịch vụ AI', 'Quỹ ảo', B14],
     ['tac_tu.ma tac_tu.at tac_tu.viec tac_tu.muc tac_tu.token_vao tac_tu.token_ra tac_tu.chi_phi', 'Nhật ký tác tử', 'Tác tử nào làm gì, lúc nào, dùng bao nhiêu token AI và tốn bao nhiêu USD.', 'Kiểm lại từng quyết định và chi phí.', TINH, 'Quỹ ảo', B14],
-    ['cl_vi_the.ma cl_vi_the.tham_so', 'Chiến lược thi đấu', 'Lệnh ảo này thuộc chiến lược nào và dùng ngưỡng nào.', 'Xem bảng ở Quỹ ảo, tab Đấu chiến lược.', TINH, 'Quỹ ảo', BAN],
-    ['cl_vi_the.mua_at cl_vi_the.gia_mua cl_vi_the.so_luong cl_vi_the.con_lai cl_vi_the.buoc cl_vi_the.dong_at cl_vi_the.ly_do_ban', 'Lệnh thi đấu', 'Lúc mua, giá mua sau phí, lượng còn giữ, mốc đã chốt, lúc bán và lý do.', 'Luật khớp lệnh giống quỹ chính nên so được với nhau.', TINH, 'Quỹ ảo', BAN],
-    ['cl_vi_the.thu_ve cl_vi_the.dang_co cl_vi_the.dinh_x', 'Kết quả thi đấu', 'Tiền đã thu, tiền thu được nếu bán ngay và đỉnh x.', 'Lãi mỗi lệnh = (đã thu + đang có) / 40 trừ 1. Chỉ tin khi có từ 30 lệnh và cột So với mua bừa báo khác biệt.', TINH, 'Quỹ ảo', BAN],
-    ['cl_vi_the.id cl_vi_the.token_id cl_vi_the.tim_id tac_tu.id tim_token.id tim_token.token_id gia_theo_doi.token_id tim_gia.token_id quy_dot.id quy_vi_the.id quy_vi_the.dot_id quy_vi_the.tim_id quy_vi_the.token_id quy_vi_the.bo_loc_id quy_khop.id quy_khop.vi_the_id quy_gia_tri.dot_id bo_loc.id', 'Mã nối của quỹ ảo', 'Số nội bộ nối lượt tìm, lệnh, đợt và bộ lọc.', 'Dùng khi tự truy vấn cơ sở dữ liệu.', TINH, 'Dữ liệu lưu', B13],
+    ['quy_vi_the.ngan quy_vi_the.luat tim_token.ngan', 'Ngăn vốn của lệnh', 'Lệnh thuộc ngăn ngày, tuần hay tháng, và luật bán lúc mua.', 'So kết quả từng ngăn. Luật đổi về sau không áp dụng ngược cho lệnh cũ.', TINH, 'Quỹ ảo', BAN],
+    ['quy_ngan.ma quy_ngan.tien_mat quy_ngan.von_goc quy_ngan.nhan quy_ngan.chuyen quy_ngan.lai_chot quy_ngan.dinh_lai', 'Ba ngăn vốn', 'Tiền mặt, vốn ban đầu, tiền được nuôi, tiền đã nuôi ngăn khác, lãi đã chốt và mức lãi cao nhất từng có.', 'Vốn ròng = ban đầu + được nuôi - đã nuôi. Chỉ phần lãi vượt mức cao nhất cũ mới được chuyển, nên lúc đang gỡ lỗ ngăn giữ lại tiền.', TINH, 'Quỹ ảo', BAN],
+    ['quy_chuyen.at quy_chuyen.tu quy_chuyen.den quy_chuyen.usd', 'Sổ chuyển lãi', 'Lúc chuyển, từ ngăn nào sang ngăn nào, bao nhiêu tiền.', 'Xem tiền ngắn hạn đã nuôi dài hạn được bao nhiêu.', TINH, 'Quỹ ảo', BAN],
+    ['quy_ky.bat_dau quy_ky.ket_thuc quy_ky.dau quy_ky.cuoi', 'Chu kỳ đo mục tiêu', 'Giá trị quỹ đầu và cuối mỗi chu kỳ.', 'So các chu kỳ để biết quỹ đang tốt lên hay kém đi.', TINH, 'Quỹ ảo', BAN],
+    ['theo_dau.ngan theo_dau.lan_dau theo_dau.lan_cuoi theo_dau.so_lan theo_dau.gia_dau theo_dau.gia theo_dau.tk_dau theo_dau.thanh_khoan theo_dau.von_hoa theo_dau.tuoi_ngay theo_dau.trang_thai', 'Theo dấu dài hạn', 'Token hợp ngăn nào, thấy từ khi nào, bao nhiêu lần, giá và thanh khoản lúc đầu và hiện tại. Tuổi tính từ lúc tạo pool.', 'Ngăn tuần cần quan sát từ 2 giờ, ngăn tháng từ 24 giờ. Vốn hóa có thể là FDV khi nguồn không cho vốn hóa.', 'GeckoTerminal', 'Quỹ ảo', BAN],
+    ['theo_dau.diem theo_dau.ly_do tim_token.diem', 'Điểm dấu hiệu', 'Tổng năm dấu hiệu, mỗi dấu hiệu tối đa 20: người mua so với người bán, nhịp giao dịch, thanh khoản so với vốn hóa, độ bền, giá chưa chạy quá xa.', 'Mua từ 60 điểm ở ngăn tuần và 65 điểm ở ngăn tháng. Trọng số là điểm khởi đầu, cần kết quả thật để kiểm chứng.', TINH, 'Quỹ ảo', BAN],
+    ['cl_vi_the.ma cl_vi_the.tham_so', 'Chiến lược thi đấu', 'Lệnh ảo này thuộc chiến lược nào và dùng ngưỡng nào.', 'Xem bảng ở Quỹ ảo, tab Đấu chiến lược.', TINH, 'Quỹ ảo', B16],
+    ['cl_vi_the.mua_at cl_vi_the.gia_mua cl_vi_the.so_luong cl_vi_the.con_lai cl_vi_the.buoc cl_vi_the.dong_at cl_vi_the.ly_do_ban', 'Lệnh thi đấu', 'Lúc mua, giá mua sau phí, lượng còn giữ, mốc đã chốt, lúc bán và lý do.', 'Luật khớp lệnh giống quỹ chính nên so được với nhau.', TINH, 'Quỹ ảo', B16],
+    ['cl_vi_the.thu_ve cl_vi_the.dang_co cl_vi_the.dinh_x', 'Kết quả thi đấu', 'Tiền đã thu, tiền thu được nếu bán ngay và đỉnh x.', 'Lãi mỗi lệnh = (đã thu + đang có) / 40 trừ 1. Chỉ tin khi có từ 30 lệnh và cột So với mua bừa báo khác biệt.', TINH, 'Quỹ ảo', B16],
+    ['cl_vi_the.id cl_vi_the.token_id cl_vi_the.tim_id tac_tu.id tim_token.id tim_token.token_id gia_theo_doi.token_id tim_gia.token_id quy_dot.id quy_ngan.dot_id quy_chuyen.id quy_chuyen.dot_id quy_ky.id quy_ky.dot_id theo_dau.token_id quy_vi_the.id quy_vi_the.dot_id quy_vi_the.tim_id quy_vi_the.token_id quy_vi_the.bo_loc_id quy_khop.id quy_khop.vi_the_id quy_gia_tri.dot_id bo_loc.id', 'Mã nối của quỹ ảo', 'Số nội bộ nối lượt tìm, lệnh, đợt và bộ lọc.', 'Dùng khi tự truy vấn cơ sở dữ liệu.', TINH, 'Dữ liệu lưu', B13],
   ]),
   ...n('Kỹ thuật', [
     ['tokens.id pools.id pools.token_id pool_ref_log.id pool_ref_log.token_id sightings.id sightings.token_id sightings.pool_id chain_events.id chain_events.token_id chain_events.pool_id observations.id observations.token_id observations.pool_id observations.event_id strategies.id config_versions.id calls.id calls.token_id calls.pool_id calls.obs_id call_state.call_id call_windows.call_id milestones.id milestones.call_id milestones.obs_id call_flags.id call_flags.call_id call_flags.obs_id call_flags.event_id outbox.id outbox.call_id source_gaps.id topics.id topics.topic_id candles.pool_id scores.token_id scores.pool_id watchlist.token_id smoke.id', 'Mã liên kết', 'Số thứ tự nội bộ nối các bảng với nhau.', 'Chỉ cần khi ghép các tệp CSV.', TINH, 'CSV'],
@@ -180,12 +186,13 @@ export const NHAN: { nhom: string; ma: string; muc: Nhan[] }[] = [
     ['dat', 'Đạt', 'Mốc đã được xác nhận trong cửa sổ.'], ['khong_dat', 'Không đạt', 'Cửa sổ đã kết thúc, đủ mẫu và không thấy mốc.'], ['chua_ket_thuc', 'Chưa kết thúc', 'Còn trong thời gian theo dõi.'],
     ['thieu_du_lieu', 'Thiếu dữ liệu', 'Cửa sổ đã kết thúc nhưng không đủ mẫu để kết luận.'], ['khong_xet', 'Không xét', 'Call vô hiệu, hoặc thiếu số gốc cho hệ số này.'] ] },
   { nhom: 'Quỹ ảo: quyết định khi tìm thấy', ma: 'quyet_dinh', muc: [
-    ['mua', 'Đã mua ảo', 'Token đạt mọi điều kiện và quỹ còn chỗ.'], ['bo_loc_loai', 'Bộ lọc loại', 'Không đạt ít nhất một điều kiện. Vẫn được theo dõi để đánh giá bộ lọc.'], ['da_mua_trong_dot', 'Đã mua trong đợt', 'Mỗi token chỉ mua một lần mỗi đợt.'],
-    ['sap_het_dot', 'Sắp hết đợt', 'Còn dưới 6 giờ là hết đợt nên không mở lệnh mới.'], ['du_vi_the', 'Đủ số lệnh đang giữ', 'Quỹ đang giữ số lệnh tối đa.'], ['du_lenh_gio', 'Đủ số lệnh trong giờ', 'Đã mua đủ số lệnh cho phép trong 60 phút qua.'],
-    ['rui_ro', 'Chặn vì rủi ro', 'Thẩm định hợp đồng thấy dấu hiệu không bán được hoặc bị can thiệp.'], ['het_tien', 'Hết tiền mặt', 'Tiền còn lại không đủ một lệnh 5 USD.'], ['cho_chot_dot', 'Chờ chốt đợt cũ', 'Đợt cũ đã hết giờ, đang đo lại giá để chốt.'] ] },
+    ['mua', 'Đã mua ảo', 'Token đạt mọi điều kiện và quỹ còn chỗ.'], ['bo_loc_loai', 'Bộ lọc loại', 'Không đạt ít nhất một điều kiện. Vẫn được theo dõi để đánh giá bộ lọc.'], ['da_mua_trong_dot', 'Đang giữ hoặc vừa mua', 'Token đang được giữ ở một ngăn, hoặc ngăn này vừa mua trong 7 ngày qua.'],
+    ['sap_het_dot', 'Sắp hết đợt', 'Chỉ còn ở dữ liệu trước bản 1.7.0.'], ['du_vi_the', 'Đủ số lệnh đang giữ', 'Quỹ đang giữ số lệnh tối đa.'], ['du_lenh_gio', 'Đủ số lệnh trong giờ', 'Đã mua đủ số lệnh cho phép trong 60 phút qua.'],
+    ['du_lenh_ngay', 'Đủ số lệnh trong ngày', 'Ngăn tuần mua tối đa 3 lệnh, ngăn tháng 2 lệnh mỗi 24 giờ.'], ['ngan_tam_nghi', 'Ngăn tạm nghỉ vì lỗ', 'Ngăn đã lỗ quá 20% trong 24 giờ, chờ qua rồi mới mua tiếp.'], ['theo_doi', 'Đang theo dấu', 'Chưa đủ điểm hoặc chưa đủ thời gian quan sát.'],
+    ['rui_ro', 'Chặn vì rủi ro', 'Thẩm định hợp đồng thấy dấu hiệu không bán được hoặc bị can thiệp.'], ['het_tien', 'Hết tiền mặt', 'Tiền còn lại không đủ một lệnh 5 USD.'], ['cho_chot_dot', 'Chờ chốt đợt cũ', 'Chỉ còn ở dữ liệu trước bản 1.7.0.'] ] },
   { nhom: 'Quỹ ảo: lý do bán', ma: 'ly_do_ban', muc: [
     ['chot_lan_1', 'Chốt lời lần 1', 'Giá đạt mốc chốt đầu tiên, bán một phần.'], ['chot_lan_2', 'Chốt lời lần 2', 'Giá đạt mốc chốt thứ hai, bán thêm một phần.'], ['cat_lo', 'Cắt lỗ', 'Giá xuống dưới mức cắt lỗ trước khi chốt lời lần nào.'],
-    ['giam_tu_dinh', 'Giảm từ đỉnh', 'Đã chốt lời ít nhất một lần, rồi giá giảm quá mức cho phép từ đỉnh.'], ['het_gio', 'Hết thời gian giữ', 'Giữ quá lâu mà chưa có tín hiệu bán khác.'], ['mat_thanh_khoan', 'Mất thanh khoản', 'Pool còn dưới 1.000 USD, gần như không bán được.'], ['het_dot', 'Hết đợt', 'Bán hết để chốt kết quả của đợt.'] ] },
+    ['giam_tu_dinh', 'Giảm từ đỉnh', 'Đã chốt lời ít nhất một lần, rồi giá giảm quá mức cho phép từ đỉnh.'], ['het_gio', 'Hết thời gian giữ', 'Giữ quá lâu mà chưa có tín hiệu bán khác.'], ['mat_thanh_khoan', 'Mất thanh khoản', 'Pool còn dưới 1.000 USD, gần như không bán được.'], ['het_dot', 'Hết đợt', 'Chỉ còn ở dữ liệu trước bản 1.7.0.'] ] },
   { nhom: 'Quỹ ảo: kết quả của lượt tìm', ma: 'ket_qua_tim', muc: [
     ['x10', 'Đạt x10', 'Đỉnh từ 10 lần giá lúc tìm.'], ['x5', 'Đạt x5', 'Đỉnh từ 5 lần đến dưới 10 lần.'], ['x2', 'Đạt x2', 'Đỉnh từ 2 lần đến dưới 5 lần.'], ['khong_dat', 'Không đạt x2', 'Theo dõi đủ 7 ngày mà chưa tới x2.'], ['chet', 'Mất thanh khoản', 'Chưa tới x2 thì pool gần như bị rút hết.'] ] },
   { nhom: 'Các tác tử', ma: 'tac_tu', muc: [
@@ -240,7 +247,8 @@ export const TINH_NANG: TinhNang[] = [
   t('nen', 'nghien_cuu', 'Nghiên cứu AI', 'Gửi số liệu công khai của token cho dịch vụ AI và ghi ý kiến.', 'Có trần chi phí mỗi ngày. Không gửi thông tin cá nhân hay khóa khác.', B14),
   t('nen', 'giam_sat', 'Giám sát và báo cáo', 'Kiểm quỹ mỗi phút, báo cáo mỗi ngày.', 'Tin gửi qua Telegram nếu đã kết nối.', B14),
   t('nen', 'online', 'Website online', 'Gửi bản chụp quỹ ảo lên Vercel mỗi 2 phút để xem từ xa.', 'Máy tắt thì website giữ số liệu cũ và báo bộ thu thập không chạy.', B14),
-  t('nen', 'dau_loai', 'Đấu chiến lược', 'Chạy song song tám cách mua bán ảo và chọn cách thắng cho quỹ chính.', 'Quỹ ảo, tab Đấu chiến lược. Tắt tự đổi ở quy_ao.tu_toi_uu.', BAN),
+  t('nen', 'san_dai', 'Theo dấu dài hạn', 'Mỗi 30 phút đọc danh sách token giao dịch nhiều, chấm điểm và mua ảo cho ngăn tuần và tháng.', 'Quỹ ảo, tab Theo dấu dài hạn. Cần bật nguồn GeckoTerminal.', BAN),
+  t('nen', 'dau_loai', 'Đấu chiến lược', 'Chạy song song tám cách mua bán ảo và chọn cách thắng cho quỹ chính.', 'Quỹ ảo, tab Đấu chiến lược. Tắt tự đổi ở quy_ao.tu_toi_uu.', B16),
   t('nen', 'don_dep', 'Dọn dữ liệu', 'Xóa mẫu cũ của token không có call và không được theo dõi.', 'Số ngày giữ ở theo_doi.giu_du_lieu_tho_ngay. Dữ liệu của call được giữ.'),
   t('lenh', 'start', 'npm start', 'Chạy web và bộ thu thập.', 'Bình thường không cần: bấm đúp biểu tượng Meme Radar rồi dùng trang Điều khiển.'),
   t('lenh', 'demo', 'npm run demo', 'Xem dữ liệu mẫu, không gọi mạng.', 'Dừng bản đang chạy trước.'),
@@ -283,7 +291,14 @@ export const CACH_DOC: [string, string][] = [
 
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
-  { ban: BAN, ngay: '2026-12-28', dau: 'd3ef2dd188fb', muc: [
+  { ban: BAN, ngay: '2026-12-28', dau: '5d670a8aee56', muc: [
+    'Quỹ chia ba ngăn: ngày, tuần, tháng. Mỗi ngăn có vốn, mục tiêu và luật bán riêng.',
+    'Lấy ngắn nuôi dài: lãi ròng mới của ngăn ngày tự chuyển một phần sang ngăn tuần và tháng.',
+    'Theo dấu dài hạn: tìm token đã sống qua ngày đầu, chấm điểm năm dấu hiệu và chỉ mua sau khi quan sát đủ lâu.',
+    'Quỹ chạy liên tục. Chu kỳ 15 ngày chỉ để đo mục tiêu, không bán hết khi hết kỳ.',
+    'Sau hai lần chốt lời, phần còn lại được giữ và chịu giảm sâu hơn để chờ x lớn.',
+    'Ngăn lỗ quá 20% trong 24 giờ thì tạm ngừng mua.' ] },
+  { ban: B16, ngay: '2026-12-28', dau: 'd3ef2dd188fb', muc: [
     'Đấu chiến lược: tám cách mua bán chạy song song trên token thật, có mốc mua ngẫu nhiên để biết cách nào thật sự hơn may rủi.',
     'Quỹ chính tự đổi sang chiến lược thắng khi có đủ lệnh và khác biệt rõ.',
     'Mọi token được xét đều qua thẩm định hợp đồng, không chỉ token đạt bộ lọc.',

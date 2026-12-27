@@ -27,7 +27,7 @@ test('đọc thẩm định: chặn token không bán được, thuế cao, đó
 });
 test('token rủi ro không được mua nhưng vẫn được lưu; mỗi lượt thẩm định tối đa 8', async () => {
   const db = new DB(':memory:'); await chay(db, 1, async () => ({ chan: ['Không bán hết được'], luu_y: [] })); const r = db.get('SELECT * FROM tim_token')!; assert.equal(r.quyet_dinh, 'rui_ro'); assert.equal(db.get('SELECT count(*) n FROM quy_vi_the')!.n, 0); assert.match(db.get("SELECT viec v FROM tac_tu WHERE ma='rui_ro'")!.v, /Không bán hết được/);
-  let hoi = 0; const { kq } = await chay(db, 12, async () => { hoi++; return null; }); assert.equal(hoi, 8); assert.equal(kq.tim, 8); assert.equal(kq.bo, 4); assert.equal(db.get('SELECT count(*) n FROM quy_vi_the')!.n, 6);
+  let hoi = 0; const { kq } = await chay(db, 12, async () => { hoi++; return null; }); assert.equal(hoi, 8); assert.equal(kq.tim, 8); assert.equal(kq.bo, 4); assert.equal(db.get('SELECT count(*) n FROM quy_vi_the')!.n, 3);
 });
 test('AI: ghi ý kiến, tính tiền, dừng khi hết ngân sách; tên token chỉ là dữ liệu', async () => {
   const nhan: Row[] = []; let tra = '{"y_kien":"bo","diem":20,"ly_do":"Ít holder"}';
@@ -47,7 +47,7 @@ test('khóa AI chỉ được lưu khi trả lời được; lỗi không lộ k
 test('giám sát báo một lần cho mỗi vấn đề; báo cáo một lần mỗi ngày và so đúng chỉ tiêu', async () => {
   const db = new DB(':memory:'); await chay(db, 1, sach); const tin: string[] = [], bao = (_: string, b: string) => tin.push(b); assert.deepEqual(giamSat(db, cfg, T0 + MIN, T0, bao), []);
   giamSat(db, cfg, T0 + 3 * HOUR, T0, bao); const n = tin.length; assert.ok(n >= 2); giamSat(db, cfg, T0 + 3 * HOUR + MIN, T0, bao); assert.equal(tin.length, n);
-  db.run('UPDATE quy_dot SET gia_tri=2000'); const c = chiTieu(db, cfg, T0 + 3.5 * DAY)!; assert.ok(Math.abs(c.x_can - Math.sqrt(5)) < 1e-9); assert.equal(c.kip, false);
+  db.run('UPDATE quy_dot SET gia_tri=2000'); const c = chiTieu(db, cfg, T0 + cfg.quy_ao.so_ngay / 2 * DAY)!; assert.ok(Math.abs(c.x_can - Math.sqrt(5)) < 1e-9); assert.equal(c.kip, false);
   assert.match(baoCao(db, cfg, T0 + HOUR, bao)!, /quỹ 2000 USD/); assert.equal(baoCao(db, cfg, T0 + 2 * HOUR, bao), null); assert.ok(baoCao(db, cfg, T0 + DAY, bao)); assert.equal(baoCao(new DB(':memory:'), cfg, T0, bao), null);
 });
 
