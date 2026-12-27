@@ -132,7 +132,7 @@ export class Collector {
   }
   private async dayTrade(on: () => boolean): Promise<void> {
     const ng = binance(this.sig), kho = new KhoNen(ng);
-    await this.loop('day_trade', MIN, async () => { const r = await chayDay(this.db, this.radar.cfg, kho, ng, clock(), (k, b) => this.radar.queue(k, 'quy_ao', null, b, clock(), true), quyBat(this.radar.cfg)); this.mon.ok('day_trade', 1, { partial: r.loi.length > 0, note: `Ba quỹ đang mở ${r.mo} lệnh, chờ khớp ${r.cho}${r.loi.length ? `. Chưa đọc được ${r.loi.join(', ')}` : ''}`, expectMs: 5 * MIN }); }, on);
+    await this.loop('day_trade', MIN, async () => { const r = await chayDay(this.db, this.radar.cfg, kho, ng, clock(), (k, b) => this.radar.queue(k, 'quy_ao', null, b, clock(), true), quyBat(this.radar.cfg)); this.mon.ok('day_trade', 1, { partial: r.loi.length > 0, note: `Các quỹ đang mở ${r.mo} lệnh, chờ khớp ${r.cho}${r.loi.length ? `. Chưa đọc được ${r.loi.join(', ')}` : ''}`, expectMs: 5 * MIN }); }, on);
   }
   /** Hỏi website xem người quản trị vừa đổi khóa nào không. */
   private async quanTriXa(): Promise<void> {

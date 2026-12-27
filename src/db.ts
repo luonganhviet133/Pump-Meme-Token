@@ -150,7 +150,8 @@ CREATE TABLE dt_lenh(id INTEGER PRIMARY KEY, luat TEXT NOT NULL, coin TEXT NOT N
 CREATE INDEX dt_lenh_tt ON dt_lenh(luat, tt, dong_at);
 CREATE TABLE dt_gia_tri(at INTEGER PRIMARY KEY, gia_tri REAL NOT NULL);`, `
 ALTER TABLE dt_gia_tri ADD COLUMN scalp REAL;`, `
-ALTER TABLE dt_gia_tri ADD COLUMN lieu REAL;`];
+ALTER TABLE dt_gia_tri ADD COLUMN lieu REAL;`, `
+ALTER TABLE dt_gia_tri ADD COLUMN ngan REAL;`];
 
 export class DB {
   sql: DatabaseSync;

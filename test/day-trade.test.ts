@@ -5,7 +5,7 @@ import { DB } from '../src/db.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { HOUR, MIN } from '../src/util.ts';
 import { banChup } from '../src/online.ts';
-import { buoc, gop, laiPhan, tinHieu, type Lenh, type Nen } from '../src/smc.ts';
+import { buoc, gop, laiPhan, ngayVn, tinHieu, type Lenh, type Nen } from '../src/smc.ts';
 import { chayDay, COIN, GIA, KhoNen, LUAT_DT, QUY, quyBat, xemDay, type Nguon } from '../src/day-trade.ts';
 
 const T0 = Date.UTC(2026, 0, 1), P = 15 * MIN;
@@ -58,8 +58,21 @@ test('Quỹ Scalping rủi ro: sổ riêng, rủi ro 3%, tắt trong cấu hình
   const cfg = structuredClone(DEFAULTS), a = Object.fromEntries(COIN.map((c, i) => [c, gia(16000, 11 + i * 7).map((b, j) => ({ ...b, t: T0 + j * MIN }))])), kho0 = new Map<string, Nen[]>(); let now = T0; const db = new DB(':memory:');
   const day = (c: string, p: number): Nen[] => { const k = c + p; if (!kho0.has(k)) kho0.set(k, gop(a[c]!, p, 1)); return kho0.get(k)!; };
   const ng: Nguon = { nen: async (c, p, n) => { const i = Math.floor((now - T0) / (p * MIN)) + 1; return day(c, p).slice(Math.max(0, i - n), i); }, gia: async () => Object.fromEntries(COIN.map(c => [c, a[c]![Math.floor((now - T0) / MIN) - 1]!.c])) }, kho = new KhoNen(ng);
-  assert.deepEqual(quyBat(cfg), ['day', 'scalp', 'lieu']); cfg.quy_day_trade.bat = cfg.quy_scalping.bat = false; assert.deepEqual(quyBat(cfg), ['lieu']);
+  assert.deepEqual(quyBat(cfg), ['day', 'scalp', 'lieu', 'ngan']); cfg.quy_day_trade.bat = cfg.quy_scalping.bat = cfg.quy_an_ngan.bat = false; assert.deepEqual(quyBat(cfg), ['lieu']);
   for (let i = 9000; i < 10800; i++) { now = T0 + i * MIN + 9000; await chayDay(db, cfg, kho, ng, now, () => {}, quyBat(cfg)); }
   const l = db.all('SELECT * FROM dt_lenh'); assert.ok(l.length > 5, `có ${l.length} lệnh`); assert.ok(l.every(x => LUAT_DT[x.luat]!.quy === 'lieu' && x.rui_ro_usd > 0)); assert.ok(l.some(x => x.rui_ro_usd > 20));
   const x = xemDay(db, cfg, now).quy; assert.equal(x.scalp.tu, null); assert.equal(x.lieu.cai_dat.rui_ro_phan_tram, 3); assert.equal(x.lieu.bang.length, 6); assert.ok(x.lieu.duong.length > 10);
+});
+test('Quỹ Ăn ngắn: đóng hết trước nửa đêm giờ Việt Nam, ngày đã lãi thì không vào thêm', async () => {
+  const dem = Date.UTC(2026, 0, 1, 17), b = (t: number, l: number, h: number): Nen => ({ t, o: 101, h, l, c: 101.5 }); assert.equal(ngayVn(dem) - ngayVn(dem - 1), 1);
+  let l = lenh({ tt: 'mo', mo_at: dem - HOUR }); buoc(l, b(dem - 2 * MIN, 101, 102), 1, true); assert.equal(l.tt, 'mo'); buoc(l, b(dem - MIN, 101, 102), 1, true); assert.deepEqual([l.ly_do_dong, l.dong_at, l.gia_dong], ['het_ngay', dem, 101.5]);
+  l = lenh({ het_cho: dem + HOUR }); buoc(l, b(dem - MIN, 101, 102), 1, true); assert.equal(l.tt, 'huy'); l = lenh({ tt: 'mo', mo_at: dem - HOUR }); buoc(l, b(dem - MIN, 101, 102), 1); assert.equal(l.tt, 'mo');
+  const cfg = structuredClone(DEFAULTS), a = Object.fromEntries(COIN.map((c, i) => [c, gia(16000, 11 + i * 7).map((x, j) => ({ ...x, t: T0 + j * MIN }))])), kho0 = new Map<string, Nen[]>(); let now = T0; const db = new DB(':memory:');
+  const day = (c: string, p: number): Nen[] => { const k = c + p; if (!kho0.has(k)) kho0.set(k, gop(a[c]!, p, 1)); return kho0.get(k)!; };
+  const ng: Nguon = { nen: async (c, p, n) => { const i = Math.floor((now - T0) / (p * MIN)) + 1; return day(c, p).slice(Math.max(0, i - n), i); }, gia: async () => Object.fromEntries(COIN.map(c => [c, a[c]![Math.floor((now - T0) / MIN) - 1]!.c])) }, kho = new KhoNen(ng);
+  for (let i = 9000; i < 12500; i++) { now = T0 + i * MIN + 9000; await chayDay(db, cfg, kho, ng, now, () => {}, ['ngan']); }
+  const ds = db.all('SELECT * FROM dt_lenh ORDER BY tin_at'); assert.ok(ds.length > 10, `có ${ds.length} lệnh`); let nghi = 0;
+  for (const x of ds) { if (x.mo_at) assert.equal(ngayVn((x.dong_at ?? now) - 1), ngayVn(x.mo_at)); if (!LUAT_DT[x.luat]!.L.dung_lai) continue; const s = ds.filter(y => y.luat === x.luat && y.tt === 'dong' && y.dong_at <= x.tin_at && ngayVn(y.dong_at - 1) === ngayVn(x.tin_at)).reduce((t, y) => t + y.lai_r, 0); assert.ok(s < 0.4, `vào thêm khi đã lãi ${s}R`); }
+  for (const x of ds.filter(y => y.luat === 'a1_tiep')) if (ds.filter(y => y.luat === 'a1_tiep' && y.tt === 'dong' && y.dong_at <= x.tin_at && ngayVn(y.dong_at - 1) === ngayVn(x.tin_at)).reduce((t, y) => t + y.lai_r, 0) >= 0.4) nghi++;
+  assert.ok(nghi > 0, 'bộ không nghỉ phải có lúc vào thêm'); const x = xemDay(db, cfg, now).quy.ngan; assert.ok(x.chinh.ngay >= x.chinh.ngay_lai && x.bang.length === 6);
 });
