@@ -4,7 +4,7 @@ import { closeSync, existsSync, fstatSync, openSync, readFileSync, readSync, rea
 import path from 'node:path';
 import type { DB, Row } from './db.ts';
 import { dauWeb } from './dung-web.ts';
-import { capNhatWeb } from './online.ts';
+import { capNhatWeb, datLaiMk } from './online.ts';
 import { taoLoiTat, type Chay } from './setup.ts';
 import { BAN } from './guide.ts';
 import { DATA, ROOT, errText } from './util.ts';
@@ -22,7 +22,7 @@ export const thuMa = (dir = SRC) => new Promise<void>((ok, no) => {
   execFile(process.execPath, ['--no-warnings', '--input-type=module', '-e', "const {pathToFileURL:u}=await import('node:url');for(const f of JSON.parse(process.argv[1]))await import(u(f).href);process.exit(0)", JSON.stringify(ds.map(f => path.join(dir, f)))], { timeout: 20000, windowsHide: true }, (e, _, err) => (e ? no(new Error(`Mã mới có lỗi nên chưa khởi động lại. ${(/^\w*Error.*$/m.exec(err)?.[0] ?? e.message).slice(0, 200)}`)) : ok()));
 });
 
-export type DieuKhien = { gui?: (m: string) => boolean; chay?: Chay; web?: () => Promise<string>; thu?: () => Promise<void>; dau?: () => string; banWeb?: (u: string) => Promise<string | null> };
+export type DieuKhien = { gui?: (m: string) => boolean; chay?: Chay; web?: () => Promise<string>; thu?: () => Promise<void>; dau?: () => string; banWeb?: (u: string) => Promise<string | null>; datLaiMk?: () => Promise<void> };
 const hoiBan = async (u: string) => { try { const r = await fetch(`${u}/ban.txt?t=${Date.now()}`, { signal: AbortSignal.timeout(4000) }); return r.ok ? (await r.text()).trim() : null; } catch { return null; } };
 export function bangDieuKhien(o: DieuKhien = {}) {
   const luc = Date.now(), dau = o.dau ?? dauMa, goc = dau(); let tamDung = false, dangWeb = false, ban = { luc: 0, d: null as string | null };
@@ -43,7 +43,8 @@ export function bangDieuKhien(o: DieuKhien = {}) {
           try { const u = await (o.web ?? capNhatWeb)(); ban.luc = 0; return { ok: true, tin: `Đã cập nhật ${u}` }; } finally { dangWeb = false; }
         }
         // Chỉ trả về mật khẩu xem website do ứng dụng tự tạo, không bao giờ trả khóa API.
-        case 'mat_khau': { const m = process.env.ONLINE_MAT_KHAU; if (!m) throw new Error('Chưa có mật khẩu website'); return { ok: true, chep: m, tin: 'Đã chép mật khẩu website' }; }
+        case 'mat_khau': { const m = process.env.ONLINE_MAT_KHAU; if (!m) throw new Error('Chưa có mật khẩu website'); return { ok: true, chep: m, tin: 'Đã chép mật khẩu ban đầu của website' }; }
+        case 'mat_khau_goc': await (o.datLaiMk ?? datLaiMk)(); return { ok: true, tin: 'Website dùng lại mật khẩu ban đầu. Mọi thiết bị phải đăng nhập lại.' };
         case 'loi_tat': await taoLoiTat(o.chay); return { ok: true, tin: 'Đã tạo biểu tượng Meme Radar ngoài màn hình' };
         default: throw new Error('Không có việc này');
       }

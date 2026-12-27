@@ -12,8 +12,8 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.10.0';
-const V1 = '1.0.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
+export const BAN = '1.11.0';
+const V1 = '1.0.0', B110 = '1.10.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
 
@@ -298,6 +298,7 @@ export const TINH_NANG: TinhNang[] = [
   t('nen', 'goplus', 'Thẩm định hợp đồng', 'Hỏi GoPlus về token đạt bộ lọc trước khi mua ảo.', 'Miễn phí, không cần khóa. Tắt ở tac_tu.tham_dinh.', B14),
   t('nen', 'nghien_cuu', 'Nghiên cứu AI', 'Gửi số liệu công khai của token cho dịch vụ AI và ghi ý kiến.', 'Có trần chi phí mỗi ngày. Không gửi thông tin cá nhân hay khóa khác.', B14),
   t('nen', 'giam_sat', 'Giám sát và báo cáo', 'Kiểm quỹ mỗi phút, báo cáo mỗi ngày.', 'Tin gửi qua Telegram nếu đã kết nối.', B14),
+  t('nen', 'quan_tri_xa', 'Quản trị từ website', 'Nhận khóa AI, Telegram, RPC đã mã hóa từ website mỗi 30 giây, kiểm tra rồi lưu vào .env.', 'Vào website, mở Quản trị, nhập mật khẩu website rồi điền khóa. Máy phải đang chạy.', BAN),
   t('nen', 'online', 'Website online', 'Gửi bản chụp quỹ ảo lên Vercel mỗi 2 phút để xem từ xa.', 'Máy tắt thì website giữ số liệu cũ và báo bộ thu thập không chạy.', B14),
   t('nen', 'san_dai', 'Theo dấu dài hạn', 'Mỗi 30 phút đọc danh sách token giao dịch nhiều, chấm điểm và mua ảo cho ngăn tuần và tháng.', 'Quỹ ảo, tab Theo dấu dài hạn. Cần bật nguồn GeckoTerminal.', B17),
   t('nen', 'dau_loai', 'Đấu chiến lược', 'Chạy song song 42 cách mua bán ảo, kiểm định từng cách và chọn cách thắng cho ngăn ngày.', 'Quỹ ảo, tab Đấu chiến lược. Tắt tự đổi ở quy_ao.tu_toi_uu.', B16),
@@ -343,7 +344,11 @@ export const CACH_DOC: [string, string][] = [
 
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
-  { ban: BAN, ngay: '2026-12-28', dau: 'dc5dbc8b07ed', muc: [
+  { ban: BAN, ngay: '2026-12-28', dau: '62ea2e68a062', muc: [
+    'Trang Quản trị trên website: nhập khóa AI, Telegram và RPC từ xa, không phải sửa tệp .env.',
+    'Khóa được mã hóa trên trình duyệt; website và nơi lưu không đọc được, chỉ máy chạy ứng dụng mở được.',
+    'Đổi mật khẩu website ngay trên website. Quên thì bấm Dùng lại mật khẩu ban đầu ở trang Điều khiển.' ] },
+  { ban: B110, ngay: '2026-12-28', dau: 'dc5dbc8b07ed', muc: [
     '12 chiến lược săn x100: không cắt lỗ, giữ tới 30 ngày, trong đó có mua sau khi token đã lên x3 và mua token hồi sinh.',
     'Bảng đo tỷ lệ token lên x10, x20, x50, x100 và tỷ lệ cần để hòa vốn.',
     'Nhóm săn x100 được tính đủ lãi của token hiếm, không chặn trần x10 như hai nhóm kia.',

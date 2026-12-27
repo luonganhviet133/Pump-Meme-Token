@@ -1,5 +1,6 @@
 import { Decimal } from 'decimal.js';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -10,6 +11,10 @@ export type Num = string | null;
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DATA = process.env.RADAR_DATA ?? path.join(ROOT, 'data');
 export const ENV_FILE = process.env.RADAR_ENV ?? path.join(ROOT, '.env');
+/** Mọi khóa lấy từ .env, trừ cổng web. */
+export const KHOA_ENV = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'SOLANA_RPC_URL', 'SOLANA_WS_URL', 'AI_API_KEY', 'AI_BASE_URL', 'AI_MODEL', 'ONLINE_URL', 'ONLINE_KEY', 'ONLINE_MAT_KHAU'];
+/** Đọc lại .env sau khi một tiến trình khác vừa đổi nó. */
+export function napEnv(): void { const e = existsSync(ENV_FILE) ? parseEnv(readFileSync(ENV_FILE, 'utf8')) : {}; for (const k of KHOA_ENV) if (e[k]) process.env[k] = e[k]; else delete process.env[k]; }
 export function loadEnv(): void { if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE); }
 
 /** Chuyển dữ liệu ngoài thành chuỗi thập phân; giá trị rỗng, vô hạn hoặc không phải số thành null. */

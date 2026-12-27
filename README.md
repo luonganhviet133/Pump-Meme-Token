@@ -19,6 +19,8 @@ Cách dùng hằng ngày: bấm đúp biểu tượng **Meme Radar** ngoài màn
 
 Lần đầu dùng, mở **Quản trị** và bấm **Dùng cấu hình gợi ý**. Nút này đặt ngưỡng tạo call, bật sao lưu tự động, cho ứng dụng tự chạy cùng Windows và đồng bộ giờ; bỏ chọn việc bạn không muốn.
 
+Đang ở xa máy thì mở **Quản trị** trên website để nhập khóa AI, Telegram, RPC hoặc đổi mật khẩu website. Khóa được mã hóa trên trình duyệt và chỉ máy chạy ứng dụng mở được. Không ghi khóa hay mật khẩu vào `.env.example`, vì tệp này nằm trên GitHub.
+
 Trang **Quản trị** cho biết còn việc gì cần thiết lập, giải thích mọi thông số, cài đặt, nhãn, tính năng, và ghi lại từng lần nâng cấp.
 
 Không cần API key nào để chạy. Nếu muốn dùng RPC riêng hoặc Telegram, chép `.env.example` thành `.env` rồi điền.

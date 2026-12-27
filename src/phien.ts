@@ -1,14 +1,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { parseEnv } from 'node:util';
+import { appendFileSync, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { dbPath } from './db.ts';
 import { seedDemo } from './demo.ts';
 import { TEP_NHAT_KY } from './dieu-khien.ts';
 import { NAP_LAI } from './start.ts';
-import { DATA, ENV_FILE, ROOT, loadEnv, redact } from './util.ts';
+import { DATA, ROOT, loadEnv, napEnv, redact } from './util.ts';
 
-const KHOA = ['TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'SOLANA_RPC_URL', 'SOLANA_WS_URL', 'AI_API_KEY', 'AI_BASE_URL', 'AI_MODEL', 'ONLINE_URL', 'ONLINE_KEY', 'ONLINE_MAT_KHAU'];
 /** Một phiên chạy: web và bộ thu thập. Bảng điều khiển gửi lệnh qua web. */
 function phien(): void {
   loadEnv(); mkdirSync(DATA, { recursive: true }); if (existsSync(TEP_NHAT_KY) && statSync(TEP_NHAT_KY).size > 2e6) writeFileSync(TEP_NHAT_KY, '');
@@ -20,7 +18,7 @@ function phien(): void {
   const thu = () => run('collector.ts', [], true);
   const lenh = (m: unknown) => {
     // Trang Quản trị vừa đổi .env: nạp lại khóa rồi chỉ khởi động lại bộ thu thập.
-    if (m === 'nap-env') { const e = existsSync(ENV_FILE) ? parseEnv(readFileSync(ENV_FILE, 'utf8')) : {}; for (const k of KHOA) if (e[k]) process.env[k] = e[k]; else delete process.env[k]; if (thuThap?.connected) { nap = true; thuThap.send('stop'); } }
+    if (m === 'nap-env') { napEnv(); for (const k of kids) if (k !== thuThap && k.connected) k.send('nap-env'); if (thuThap?.connected) { nap = true; thuThap.send('stop'); } }
     // Chờ một nhịp để web kịp trả lời trang trước khi dừng.
     if (m === 'khoi-dong-lai') { bao('Khởi động lại theo bảng điều khiển'); setTimeout(() => stop(NAP_LAI), 300); }
     if (m === 'tat') { bao('Tắt theo bảng điều khiển'); setTimeout(() => stop(), 300); }
@@ -30,7 +28,7 @@ function phien(): void {
   function run(file: string, args: string[], restart: boolean): void {
     const p = spawn(process.execPath, ['--no-warnings', path.join(ROOT, 'src', file), ...args], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }), began = Date.now();
     for (const s of [p.stdout!, p.stderr!]) { s.setEncoding('utf8'); s.on('data', ghi); }
-    kids.push(p); if (file === 'web.ts') p.on('message', lenh); else thuThap = p;
+    kids.push(p); if (file === 'web.ts') p.on('message', lenh); else { thuThap = p; p.on('message', m => { if (m === 'nap-env') lenh(m); }); }
     p.on('exit', code => {
       kids.splice(kids.indexOf(p), 1); if (p === thuThap) thuThap = undefined;
       if (stopping) { if (!kids.length) process.exit(ma); return; }

@@ -7,7 +7,7 @@ import { candleCrossings, candlesOf, lastClosedDay, momentumTest, parseCandleCsv
 import { csv, exportRows, outcomes, research, statsTable, weekOf, type Filter, type Metric } from './stats.ts';
 import { explorer } from './core.ts';
 import { backup } from './backup.ts';
-import { D, DAY, ROOT, clock, errText, isChain, loadEnv, log, num, setClockOffset, type Num } from './util.ts';
+import { D, DAY, ROOT, clock, errText, isChain, loadEnv, log, napEnv, num, setClockOffset, type Num } from './util.ts';
 import { hashOf } from './config.ts';
 import { quanTri } from './guide.ts';
 import { xemQuy } from './quy.ts';
@@ -199,4 +199,4 @@ if (import.meta.main) {
   const port = Number(process.env.RADAR_PORT || 8877), mode: Mode = process.argv.includes('--demo') ? 'demo' : 'live';
   startWeb(port, open, mode, { nap: () => !!process.send && process.send('nap-env') !== false }, process.send ? { gui: m => process.send!(m) !== false } : {}).then(w => log('web', `Mở http://127.0.0.1:${w.port}${mode === 'demo' ? '/?mode=demo' : ''}`), e => { log('web', (e as NodeJS.ErrnoException).code === 'EADDRINUSE' ? `Cổng ${port} đang được dùng. Đặt RADAR_PORT khác trong .env.` : errText(e)); process.exit(1); });
 }
-if (import.meta.main) { process.on('message', m => { if (m === 'stop') process.exit(0); }); process.on('disconnect', () => process.exit(0)); process.on('SIGINT', () => { if (!process.connected) process.exit(0); }); }
+if (import.meta.main) { process.on('message', m => { if (m === 'stop') process.exit(0); if (m === 'nap-env') napEnv(); }); process.on('disconnect', () => process.exit(0)); process.on('SIGINT', () => { if (!process.connected) process.exit(0); }); }

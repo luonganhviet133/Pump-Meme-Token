@@ -22,6 +22,11 @@ export async function dayLen(db: DB, cfg: Config, now: number, goc = process.env
   if (!r.ok) throw new Error(`Website online trả HTTP ${r.status}`); return Math.max(1, Math.round(b.length / 1024));
 }
 
+/** Bỏ mật khẩu đã đổi trên website, quay về mật khẩu trong .env. Dùng khi quên mật khẩu mới. */
+export async function datLaiMk(goc = process.env.ONLINE_URL, khoa = process.env.ONLINE_KEY): Promise<void> {
+  if (!goc || !khoa) throw new Error('Website chưa được thiết lập'); const r = await fetch(`${goc}/api/dat-lai-mk`, { method: 'POST', redirect: 'error', headers: { authorization: `Bearer ${khoa}` }, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(`Website trả HTTP ${r.status}`);
+}
+
 export type ChayVercel = (args: string[], o?: { vao?: string; lay?: boolean }) => Promise<{ ma: number; ra: string }>;
 const vercel: ChayVercel = (args, o = {}) => new Promise((ok, no) => {
   const p = spawn('npx', ['--yes', 'vercel@latest', ...args], { cwd: ROOT, shell: process.platform === 'win32', stdio: [o.vao === undefined ? 'inherit' : 'pipe', o.lay ? 'pipe' : 'inherit', 'inherit'] }); let ra = '';

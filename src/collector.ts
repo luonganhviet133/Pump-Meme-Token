@@ -6,6 +6,7 @@ import { chonThang } from './dau-loai.ts';
 import { donDau, sanDai } from './ngan.ts';
 import { baoCao, cauHinhAi, donViec, ghiViec, giamSat, hoiGoPlus, nghienCuu, type HoiRuiRo } from './tac-tu.ts';
 import { dayLen } from './online.ts';
+import { taoCuaXa } from './quan-tri-xa.ts';
 import { DB, dbPath } from './db.ts';
 import { configMtime, loadConfig } from './config.ts';
 import { Radar } from './core.ts';
@@ -118,6 +119,7 @@ export class Collector {
       this.loop('nghien_cuu', MIN, async () => { const ai = cauHinhAi(); this.db.setSetting('co_ai', ai ? '1' : '0'); if (!ai) return this.mon.set('nghien_cuu', 'tat', { note: 'Chưa có khóa AI' }); this.mon.ok('nghien_cuu', await nghienCuu(this.db, c(), ai, clock, this.sig), { note: `Mô hình ${ai.model}` }); }, () => c().quy_ao.bat),
       this.loop('giam_sat', MIN, async () => { const bao = (k: string, body: string) => this.radar.queue(k, 'quy_ao', null, body, clock(), true); giamSat(this.db, c(), clock(), batDau, bao); baoCao(this.db, c(), clock(), bao); this.mon.ok('giam_sat', 1); }, () => c().quy_ao.bat),
       this.loop('online', 2 * MIN, async () => { const r = await dayLen(this.db, c(), clock()); if (r) this.mon.ok('online', 1, { note: `Đã gửi ${r} KB` }); else this.mon.set('online', 'tat', { note: 'Chưa đưa lên Vercel' }); }),
+      this.quanTriXa(),
       this.loop('san_dai', 30 * MIN, async () => { const r = await sanDai(this.db, c(), t => this.radar.upsertToken(t), xuHuong(this.sig), hoiDex(this.db, this.sig), clock, this.ruiRo); this.mon.ok('san_dai', r.xem, { note: `Theo dấu ${r.giu} token cho ngăn tuần và tháng, mua ảo ${r.mua}, vào thi ${r.thi} lệnh${r.loi.length ? `. Chưa đọc được: ${r.loi.join(', ')}, lượt sau thử lại` : ''}`, expectMs: 40 * MIN }); }, () => off('san_dai', c().quy_ao.bat && c().nguon.geckoterminal)),
       this.loop('toi_uu', 10 * MIN, () => this.dailyTune(), () => c().quy_ao.bat),
       this.loop('sao_luu', 10 * MIN, () => this.autoBackup()),
@@ -125,6 +127,13 @@ export class Collector {
       this.tg.on ? this.tg.run(this.sig, e => (e ? this.mon.fail('telegram', e) : this.mon.ok('telegram', 1))) : Promise.resolve(),
     ]);
     clearInterval(hb); this.db.setSetting('collector_heartbeat', '0');
+  }
+  /** Hỏi website xem người quản trị vừa đổi khóa nào không. */
+  private async quanTriXa(): Promise<void> {
+    const cua = await taoCuaXa(); await this.loop('quan_tri_xa', 30000, async () => {
+      if (!process.env.ONLINE_URL || !process.env.ONLINE_KEY) return this.mon.set('quan_tri_xa', 'tat', { note: 'Chưa đưa lên Vercel' });
+      const r = await cua.luot(this.db); this.mon.ok('quan_tri_xa', r.lam, { note: r.lam ? `Vừa làm ${r.lam} việc từ website` : 'Đang chờ' }); if (r.nap && process.connected) process.send?.('nap-env');
+    });
   }
   /** Chạy ở tiến trình riêng để việc chép tệp lớn không làm nghẽn luồng nhận sự kiện. */
   private async autoBackup(): Promise<void> {
