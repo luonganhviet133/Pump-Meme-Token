@@ -6,7 +6,7 @@ import { DEFAULTS } from '../src/config.ts';
 import { HOUR, MIN } from '../src/util.ts';
 import { banChup } from '../src/online.ts';
 import { buoc, gop, laiPhan, tinHieu, type Lenh, type Nen } from '../src/smc.ts';
-import { chayDay, CHINH, COIN, GIA, KhoNen, LUAT_DT, xemDay, type Nguon } from '../src/day-trade.ts';
+import { chayDay, COIN, GIA, KhoNen, LUAT_DT, QUY, xemDay, type Nguon } from '../src/day-trade.ts';
 
 const T0 = Date.UTC(2026, 0, 1), P = 15 * MIN;
 /** Giá giả có xu hướng đổi chiều, cố định theo hạt giống. */
@@ -16,7 +16,7 @@ const lenh = (o: Partial<Lenh> = {}): Lenh => ({ tt: 'cho', chieu: 1, vao: 100, 
 test('SMC không nhìn trước: tín hiệu tính tới từng thời điểm giống hệt khi có cả tương lai', () => {
   const a = gia(9000, 11); let tong = 0;
   for (const { L } of Object.values(LUAT_DT)) {
-    const n = gop(a, L.khung), lon = gop(a, L.huong), het = tinHieu(n, lon, L); tong += het.length;
+    const goc = L.khung < 15 ? L.khung : 15, a1 = goc === 15 ? a : a.map((b, i) => ({ ...b, t: T0 + i * goc * MIN })), n = gop(a1, L.khung, goc), lon = gop(a1, L.huong, goc), het = tinHieu(n, lon, L); tong += het.length;
     for (const k of [Math.floor(n.length * 0.5), Math.floor(n.length * 0.7), ...het.slice(-4).map(x => x.i + 1)]) { const den = n[k - 1]!.t + L.khung * MIN; assert.deepEqual(tinHieu(n.slice(0, k), lon.filter(b => b.t + L.huong * MIN <= den), L), het.filter(x => x.i < k)); }
     for (const s of het) { assert.ok((s.vao - s.sl) * s.chieu > 0 && (s.tp - s.vao) * s.chieu > 0); assert.ok(Math.abs((s.tp - s.vao) / (s.vao - s.sl) - L.rr) < 1e-9); }
   }
@@ -33,12 +33,24 @@ test('Quỹ Day Trade chạy theo thời gian: đúng rủi ro, không trùng, b
   const db = new DB(':memory:'), cfg = structuredClone(DEFAULTS), a = Object.fromEntries(COIN.map((c, i) => [c, gia(9000, 11 + i * 7)])), kho0 = new Map<string, Nen[]>(); let now = T0; const bao: string[] = [];
   const day = (c: string, p: number): Nen[] => { const k = c + p; if (!kho0.has(k)) kho0.set(k, gop(a[c]!, p)); return kho0.get(k)!; }, cuoi = (c: string) => a[c]![Math.floor((now - T0) / P) - 1]!.c;
   const ng: Nguon = { nen: async (c, p, n) => day(c, p).filter(b => b.t <= now).slice(-n), gia: async () => Object.fromEntries(COIN.map(c => [c, cuoi(c)])) }, kho = new KhoNen(ng);
-  assert.equal(xemDay(db, cfg, now).tu, null); for (let i = 5000; i < 6500; i++) { now = T0 + i * P + MIN; await chayDay(db, cfg, kho, ng, now, k => bao.push(k)); }
+  assert.equal(xemDay(db, cfg, now).quy.day.tu, null); for (let i = 5000; i < 6500; i++) { now = T0 + i * P + MIN; await chayDay(db, cfg, kho, ng, now, k => bao.push(k)); }
   const n = db.get('SELECT count(*) n FROM dt_lenh')!.n; assert.ok(n > 20, `có ${n} lệnh`); await chayDay(db, cfg, kho, ng, now); assert.equal(db.get('SELECT count(*) n FROM dt_lenh')!.n, n);
   for (const l of db.all('SELECT * FROM dt_lenh')) { assert.ok(l.rui_ro_usd <= 30 && l.vao * l.so_luong <= 6000); if (l.tt === 'cho' || l.tt === 'mo') assert.ok(l.cuoi_at); if (l.tt === 'dong') assert.ok(l.lai_r < LUAT_DT[l.luat]!.L.rr && l.mo_at >= l.tin_at && l.dong_at > l.mo_at); }
   // Từng lệnh phải trùng với cách tính trên cả chuỗi giá, như lúc thử trên quá khứ.
   for (const d of db.all("SELECT * FROM dt_lenh WHERE tt='dong'")) { const l = lenh({ chieu: d.chieu, vao: d.vao, sl: d.sl, tp: d.tp, het_cho: d.het_cho, giu: d.giu }); for (const b of a[d.coin]!) if (b.t >= d.tin_at) buoc(l, b, 15); assert.deepEqual([l.gia_dong, l.dong_at, l.ly_do_dong], [d.gia_dong, d.dong_at, d.ly_do_dong]); assert.ok(Math.abs(d.lai_usd - laiPhan(l, GIA) * d.vao * d.so_luong) < 1e-9); }
-  const x = xemDay(db, cfg, now), tong = db.get("SELECT COALESCE(sum(lai_usd),0) s FROM dt_lenh WHERE luat=? AND tt='dong'", CHINH)!.s; assert.equal(x.bang.length, Object.keys(LUAT_DT).length); assert.ok(Math.abs(x.chinh.gia_tri - 1000 - tong - x.mo.reduce((s: number, l: any) => s + l.lai_tam, 0)) < 1e-6); assert.ok(x.duong.length > 100 && x.duong.length <= 402);
-  assert.equal(banChup(db, cfg, now).day.chinh.n, x.chinh.n); assert.equal(new Set(bao).size, bao.length);
+  const x = xemDay(db, cfg, now).quy.day, tong = db.get("SELECT COALESCE(sum(lai_usd),0) s FROM dt_lenh WHERE luat=? AND tt='dong'", QUY.day.chinh)!.s; assert.equal(x.bang.length, Object.values(LUAT_DT).filter(y => y.quy === 'day').length); assert.ok(Math.abs(x.chinh.gia_tri - 1000 - tong - x.mo.reduce((s: number, l: any) => s + l.lai_tam, 0)) < 1e-6); assert.ok(x.duong.length > 100 && x.duong.length <= 402);
+  assert.equal(banChup(db, cfg, now).day.quy.day.chinh.n, x.chinh.n); assert.equal(new Set(bao).size, bao.length);
   const db2 = new DB(':memory:'), kho2 = new KhoNen(ng); for (let i = 5000; i < 6500; i++) { now = T0 + i * P + 6 * MIN; await chayDay(db2, cfg, kho2, ng, now); } assert.equal(db2.get('SELECT count(*) n FROM dt_lenh')!.n, 0, 'tín hiệu đã qua 5 phút thì bỏ'); assert.ok(now > HOUR);
+});
+test('Quỹ Scalping: khớp bằng nến 1 phút từ phút sau, tách sổ với Day Trade, bù nến khi máy tắt lâu', async () => {
+  const cfg = structuredClone(DEFAULTS), a = Object.fromEntries(COIN.map((c, i) => [c, gia(16000, 11 + i * 7).map((b, j) => ({ ...b, t: T0 + j * MIN }))])), kho0 = new Map<string, Nen[]>(); let now = T0;
+  const day = (c: string, p: number): Nen[] => { const k = c + p; if (!kho0.has(k)) kho0.set(k, gop(a[c]!, p, 1)); return kho0.get(k)!; };
+  const ng: Nguon = { nen: async (c, p, n, tu) => { const x = day(c, p), i = Math.floor((now - T0) / (p * MIN)) + 1, d = tu === undefined ? Math.max(0, i - n) : Math.ceil((tu - T0) / (p * MIN)); return x.slice(d, Math.min(i, d + n)); }, gia: async () => Object.fromEntries(COIN.map(c => [c, a[c]![Math.floor((now - T0) / MIN) - 1]!.c])) };
+  const chay = async (nghi: (i: number) => boolean) => { const db = new DB(':memory:'), kho = new KhoNen(ng); for (let i = 9000; i < 10500; i++) if (!nghi(i)) { now = T0 + i * MIN + 9000; await chayDay(db, cfg, kho, ng, now, () => {}, ['scalp']); } return db; };
+  const db = await chay(() => false), l = db.all('SELECT * FROM dt_lenh'); assert.ok(l.length > 10, `có ${l.length} lệnh`); assert.ok(l.every(x => LUAT_DT[x.luat]!.quy === 'scalp' && COIN.indexOf(x.coin) < 6 && x.rui_ro_usd <= 15));
+  for (const d of l) { assert.ok(Math.abs(d.vao - d.sl) / d.vao >= 0.004); if (d.mo_at) assert.ok(d.mo_at > d.tin_at); if (d.tt === 'dong') assert.ok(d.dong_at - d.mo_at <= d.giu * HOUR + MIN); }
+  const x = xemDay(db, cfg, now).quy; assert.equal(x.day.tu, null); assert.equal(x.scalp.tu, T0 + 9000 * MIN + 9000); assert.ok(x.scalp.duong.length > 10);
+  // Tắt máy hơn 16 giờ khi còn lệnh: kết quả phải giống hệt lúc máy chạy liên tục.
+  const m = l.find(d => d.tt === 'dong' && d.mo_at)!, kho2 = new KhoNen(ng), db2 = new DB(':memory:'); now = T0 + 9000 * MIN; await chayDay(db2, cfg, kho2, ng, now, () => {}, ['scalp']); const den = Math.floor((m.tin_at - T0) / MIN); db2.run('DELETE FROM dt_lenh'); const { id, tt, mo_at, dong_at, gia_dong, ly_do_dong, lai_usd, lai_r, ...goc } = m; db2.insert('dt_lenh', { ...goc, tt: 'cho', xet_den: T0 + (den + 1) * MIN });
+  now = T0 + (den + 1500) * MIN + 9000; for (let i = 0; i < 3; i++) await chayDay(db2, cfg, kho2, ng, now, () => {}, ['scalp']); const r = db2.get('SELECT * FROM dt_lenh WHERE tin_at=? AND luat=? AND coin=?', m.tin_at, m.luat, m.coin)!; assert.deepEqual([r.mo_at, r.dong_at, r.gia_dong], [mo_at, dong_at, gia_dong]);
 });

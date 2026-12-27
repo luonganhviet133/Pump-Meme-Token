@@ -148,7 +148,8 @@ CREATE TABLE thach_dau(id INTEGER PRIMARY KEY, tao_at INTEGER NOT NULL, ket_at I
 ALTER TABLE cl_vi_the ADD COLUMN dau_hieu TEXT;`, `
 CREATE TABLE dt_lenh(id INTEGER PRIMARY KEY, luat TEXT NOT NULL, coin TEXT NOT NULL, chieu INTEGER NOT NULL, kieu TEXT NOT NULL, ly_do TEXT NOT NULL, tin_at INTEGER NOT NULL, vao REAL NOT NULL, sl REAL NOT NULL, tp REAL NOT NULL, het_cho INTEGER NOT NULL, giu REAL NOT NULL, tt TEXT NOT NULL, so_luong REAL NOT NULL, rui_ro_usd REAL NOT NULL, xet_den INTEGER NOT NULL, mo_at INTEGER, dong_at INTEGER, gia_dong REAL, ly_do_dong TEXT, lai_usd REAL, lai_r REAL, gia_cuoi REAL, cuoi_at INTEGER, UNIQUE(luat, coin, tin_at));
 CREATE INDEX dt_lenh_tt ON dt_lenh(luat, tt, dong_at);
-CREATE TABLE dt_gia_tri(at INTEGER PRIMARY KEY, gia_tri REAL NOT NULL);`];
+CREATE TABLE dt_gia_tri(at INTEGER PRIMARY KEY, gia_tri REAL NOT NULL);`, `
+ALTER TABLE dt_gia_tri ADD COLUMN scalp REAL;`];
 
 export class DB {
   sql: DatabaseSync;

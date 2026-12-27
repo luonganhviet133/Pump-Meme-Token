@@ -35,3 +35,5 @@ details summary{cursor:pointer;padding:4px 0}dl{display:grid;grid-template-colum
 .stat b span { font: inherit; }
 .stat b .ok { color: var(--good-t); }
 .stat b .no { color: var(--bad-t); }
+.ss th, .ss td { white-space: normal; }
+@media (max-width: 600px) { .ss th, .ss td { padding-left: 4px; padding-right: 4px; } }

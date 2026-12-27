@@ -2,8 +2,8 @@
  *  nên kết quả thử trên quá khứ và khi chạy thật đi cùng một đường tính. */
 export type Nen = { t: number; o: number; h: number; l: number; c: number };
 /** khung: phút của nến vào lệnh. huong: phút của nến xét xu hướng lớn. n: số nến xác nhận đỉnh đáy. quet: số nến gần nhất phải có cú quét thanh khoản, 0 là không cần.
- *  vung: vùng đặt lệnh chờ. rr: chốt lời gấp mấy lần rủi ro. nua: chỉ mua ở nửa dưới, bán ở nửa trên của nhịp. phien: chỉ vào trong phiên London và New York. cho: lệnh chờ sống mấy nến. giu: giữ tối đa mấy giờ. */
-export type LuatSmc = { khung: number; huong: number; n: number; quet: number; vung: 'ob' | 'fvg' | 'ob_fvg'; rr: number; nua: boolean; phien: boolean; cho: number; giu: number };
+ *  vung: vùng đặt lệnh chờ. rr: chốt lời gấp mấy lần rủi ro. nua: chỉ mua ở nửa dưới, bán ở nửa trên của nhịp. phien: chỉ vào trong phiên London và New York. cho: lệnh chờ sống mấy nến. giu: giữ tối đa mấy giờ. toi_thieu: khoảng cắt lỗ nhỏ nhất theo phần giá, vì cắt lỗ quá sát thì phí ăn hết lãi. */
+export type LuatSmc = { khung: number; huong: number; n: number; quet: number; vung: 'ob' | 'fvg' | 'ob_fvg'; rr: number; nua: boolean; phien: boolean; cho: number; giu: number; toi_thieu?: number };
 export type TinSmc = { i: number; t: number; chieu: 1 | -1; vao: number; sl: number; tp: number; kieu: 'BOS' | 'CHoCH'; quet: boolean; ly_do: string };
 export type Gia = { maker: number; taker: number; truot: number; funding: number };
 
@@ -45,7 +45,7 @@ export function tinHieu(a: Nen[], lon: Nen[], L: LuatSmc): TinSmc[] {
     let ob: [number, number] | null = null, fvg: [number, number] | null = null; for (let k = Math.min(g + 1, i); k >= Math.max(0, g - 5); k--) if ((a[k]!.c - a[k]!.o) * c < 0) { ob = [a[k]!.l, a[k]!.h]; break; }
     for (let k = Math.max(g + 2, 2); k <= i; k++) { const lo = c > 0 ? a[k - 2]!.h : a[k]!.h, hi = c > 0 ? a[k]!.l : a[k - 2]!.l; if (hi - lo > 0.1 * A[i]!) { fvg = [lo, hi]; break; } }
     if ((L.vung !== 'fvg' && !ob) || (L.vung !== 'ob' && !fvg)) continue; const v = L.vung === 'fvg' ? fvg! : ob!;
-    const vao = c > 0 ? v[1] : v[0], sl = goc - c * 0.1 * A[i]!, R = (vao - sl) * c; if (!(R > 0) || (b.c - vao) * c <= 0 || R / vao < 0.002 || R / vao > 0.05) continue;
+    const vao = c > 0 ? v[1] : v[0], sl = goc - c * 0.1 * A[i]!, R = (vao - sl) * c; if (!(R > 0) || (b.c - vao) * c <= 0 || R / vao < (L.toi_thieu ?? 0.002) || R / vao > 0.05) continue;
     if (L.nua && (vao - goc) / ((c > 0 ? b.h : b.l) - goc) > 0.5) continue;
     r.push({ i, t: dong, chieu: c, vao, sl, tp: vao + c * L.rr * R, kieu: Math.abs(f) === 2 ? 'CHoCH' : 'BOS', quet: coQuet, ly_do: `${Math.abs(f) === 2 ? 'CHoCH' : 'BOS'} ${c > 0 ? 'tăng' : 'giảm'}, thuận xu hướng ${L.huong / 60} giờ${coQuet ? ', vừa quét thanh khoản' : ''}, chờ giá về ${L.vung === 'fvg' ? 'FVG' : L.vung === 'ob' ? 'khối lệnh' : 'khối lệnh có FVG'}` });
   }

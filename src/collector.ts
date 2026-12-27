@@ -120,7 +120,7 @@ export class Collector {
       this.loop('nghien_cuu', MIN, async () => { const ai = cauHinhAi(); this.db.setSetting('co_ai', ai ? '1' : '0'); if (!ai) return this.mon.set('nghien_cuu', 'tat', { note: 'Chưa có khóa AI' }); this.mon.ok('nghien_cuu', await nghienCuu(this.db, c(), ai, clock, this.sig), { note: `Mô hình ${ai.model}` }); }, () => c().quy_ao.bat),
       this.loop('giam_sat', MIN, async () => { const bao = (k: string, body: string) => this.radar.queue(k, 'quy_ao', null, body, clock(), true); giamSat(this.db, c(), clock(), batDau, bao); baoCao(this.db, c(), clock(), bao); this.mon.ok('giam_sat', 1); }, () => c().quy_ao.bat),
       this.loop('online', 2 * MIN, async () => { const r = await dayLen(this.db, c(), clock()); if (r) this.mon.ok('online', 1, { note: `Đã gửi ${r} KB` }); else this.mon.set('online', 'tat', { note: 'Chưa đưa lên Vercel' }); }),
-      this.dayTrade(() => off('day_trade', c().quy_day_trade.bat)),
+      this.dayTrade(() => off('day_trade', c().quy_day_trade.bat || c().quy_scalping.bat)),
       this.quanTriXa(),
       this.loop('san_dai', 30 * MIN, async () => { const r = await sanDai(this.db, c(), t => this.radar.upsertToken(t), xuHuong(this.sig), hoiDex(this.db, this.sig), clock, this.ruiRo); this.mon.ok('san_dai', r.xem, { note: `Theo dấu ${r.giu} token cho ngăn tuần và tháng, mua ảo ${r.mua}, vào thi ${r.thi} lệnh${r.loi.length ? `. Chưa đọc được: ${r.loi.join(', ')}, lượt sau thử lại` : ''}`, expectMs: 40 * MIN }); }, () => off('san_dai', c().quy_ao.bat && c().nguon.geckoterminal)),
       this.loop('toi_uu', 10 * MIN, () => this.dailyTune(), () => c().quy_ao.bat),
@@ -132,7 +132,7 @@ export class Collector {
   }
   private async dayTrade(on: () => boolean): Promise<void> {
     const ng = binance(this.sig), kho = new KhoNen(ng);
-    await this.loop('day_trade', MIN, async () => { const r = await chayDay(this.db, this.radar.cfg, kho, ng, clock(), (k, b) => this.radar.queue(k, 'quy_ao', null, b, clock(), true)); this.mon.ok('day_trade', 1, { partial: r.loi.length > 0, note: `Quỹ đang mở ${r.mo} lệnh, chờ khớp ${r.cho}${r.loi.length ? `. Chưa đọc được ${r.loi.join(', ')}` : ''}`, expectMs: 5 * MIN }); }, on);
+    await this.loop('day_trade', MIN, async () => { const r = await chayDay(this.db, this.radar.cfg, kho, ng, clock(), (k, b) => this.radar.queue(k, 'quy_ao', null, b, clock(), true), (['day', 'scalp'] as const).filter(m => m === 'day' ? this.radar.cfg.quy_day_trade.bat : this.radar.cfg.quy_scalping.bat)); this.mon.ok('day_trade', 1, { partial: r.loi.length > 0, note: `Hai quỹ đang mở ${r.mo} lệnh, chờ khớp ${r.cho}${r.loi.length ? `. Chưa đọc được ${r.loi.join(', ')}` : ''}`, expectMs: 5 * MIN }); }, on);
   }
   /** Hỏi website xem người quản trị vừa đổi khóa nào không. */
   private async quanTriXa(): Promise<void> {
