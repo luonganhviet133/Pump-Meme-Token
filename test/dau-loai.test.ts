@@ -5,13 +5,13 @@ import { DB, type Row } from '../src/db.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { DAY, HOUR, MIN } from '../src/util.ts';
 import { BO_LOC_GOC, boLoc, ghiGia, nhanTim, tim, xemQuy } from '../src/quy.ts';
-import { bangDau, chonThang, CHIEN_LUOC, DAI_HAN, dauAi, dauDai, DAU, KIEM, muonDai } from '../src/dau-loai.ts';
+import { bangDau, chonThang, CHIEN_LUOC, DAI_HAN, dauAi, dauDai, DAU, doDuoi, KIEM, muonDai, SAN_X } from '../src/dau-loai.ts';
 
 const T0 = Date.UTC(2026, 11, 28), cfg = structuredClone(DEFAULTS); let so = 0;
 const tk = (db: DB) => { const a = `Dau${++so}`; return db.insert('tokens', { chain: 'solana', address: a, addr_key: a, symbol: a, stage: 'da_chuyen', created_at: T0 - 10 * MIN, first_seen_at: T0 }).id; };
 const uv = (id: number, o: Row = {}): Row => ({ token_id: id, chain: 'solana', giai_doan: 'da_chuyen', gia: 0.001, von_hoa: 30000, thanh_khoan: 15000, volume: 60000, holder: 250, top10: 20, dev_pct: 0, mua_rong: 1, ty_le_mua: 2, tuoi_phut: 10, bac: 3, ...o });
 const xet = (db: DB, id: number, o: Row = {}, at = T0) => nhanTim(db, cfg, [uv(id, o)], new Map([[id, { gia: 0.001, tk: 15000 }]]), at);
-const cac = (db: DB, id: number) => db.all('SELECT ma FROM cl_vi_the WHERE token_id=? ORDER BY ma', id).map(x => x.ma).filter(m => m !== 'ngau_nhien');
+const cac = (db: DB, id: number) => db.all('SELECT ma FROM cl_vi_the WHERE token_id=? ORDER BY ma', id).map(x => x.ma).filter(m => m !== 'ngau_nhien' && !m.startsWith('san_'));
 
 test('mỗi chiến lược mua theo luật riêng, không đụng tiền quỹ chính', () => {
   const db = new DB(':memory:'), a = tk(db), b = tk(db); xet(db, a); assert.deepEqual(cac(db, a), ['ban_het_x2', 'ban_het_x3', 'cat_lo_chat', 'chac_chan', 'cho_x5', 'chot_nhanh', 'dang_dung', 'dong_tien', 'khong_cat_lo', 'thu_von', 'vao_som']);
@@ -28,7 +28,7 @@ test('token ngoài bộ lọc chính cũng được thẩm định trước khi 
 test('cùng một đường giá, mỗi chiến lược bán theo luật của mình và mức lãi được tính sau phí', () => {
   const db = new DB(':memory:'), a = tk(db); xet(db, a); for (const [i, x] of [1.6, 1.0].entries()) ghiGia(db, cfg, a, 0.001 * x, 15000, T0 + (i + 1) * MIN);
   const v = (m: string) => db.get('SELECT * FROM cl_vi_the WHERE ma=? AND token_id=?', m, a)!; assert.equal(v('chot_nhanh').ly_do_ban, 'giam_tu_dinh'); assert.ok(v('chot_nhanh').thu_ve > 40); assert.equal(v('cho_x5').dong_at, null); assert.ok(v('cho_x5').dang_co < 40);
-  const b = bangDau(db, T0 + HOUR); assert.equal(b.length, CHIEN_LUOC.length + DAI_HAN.length); assert.ok(b.find(x => x.ma === 'chot_nhanh')!.lai_tb > 0); assert.ok(b.find(x => x.ma === 'cho_x5')!.lai_tb < 0); assert.equal(xemQuy(db, cfg, { tab: 'dau' }, T0 + HOUR).bang.length, 30);
+  const b = bangDau(db, T0 + HOUR); assert.equal(b.length, CHIEN_LUOC.length + DAI_HAN.length + SAN_X.length); assert.ok(b.find(x => x.ma === 'chot_nhanh')!.lai_tb > 0); assert.ok(b.find(x => x.ma === 'cho_x5')!.lai_tb < 0); assert.equal(xemQuy(db, cfg, { tab: 'dau' }, T0 + HOUR).bang.length, 42);
   ghiGia(db, cfg, a, 0.001, 50, T0 + 3 * MIN); assert.equal(v('cho_x5').ly_do_ban, 'mat_thanh_khoan');
 });
 test('AI chọn: chỉ mua khi điểm cao hơn trung vị của ít nhất 10 lần chấm trước', () => {
@@ -53,4 +53,17 @@ test('kiểm định: chiến lược tốt đều thì đạt đủ; ăn may m�
   them('ngau_nhien', 200, i => 30 + i % 11); them('chot_nhanh', 200, i => 50 + i % 11); them('cho_x5', 200, i => (i === 7 ? 4000 : 39)); them('vao_som', 200, i => (i < 100 ? 70 : 38)); them('chac_chan', 200, i => 50 + i % 11, nay - 5 * DAY); them('dong_tien', 200, i => 41 + (i % 3) * 0.1);
   const b = bangDau(db, nay), cua = (m: string) => b.find(x => x.ma === m)!, hong = (m: string) => cua(m).kiem.filter((k: Row) => !k.dat).map((k: Row) => k.ma);
   assert.equal(cua('chot_nhanh').so_dat, 7, hong('chot_nhanh').join()); assert.ok(hong('cho_x5').includes('khong_nho_may')); assert.deepEqual(hong('vao_som'), ['hai_nua']); assert.deepEqual(hong('chac_chan'), ['du_ngay']); assert.deepEqual(hong('dong_tien'), ['chiu_phi']); assert.equal(cua('thu_von').so_dat, 0); assert.ok(cua('ngau_nhien').la_moc); assert.ok(cua('cho_x5').sut_max > 0); assert.equal(KIEM.so_ngay, 28);
+});
+test('săn x100: đúng token cho từng cách, giữ qua cú rơi 90%, bán ở x100 và theo dõi 30 ngày', () => {
+  const db = new DB(':memory:'), a = tk(db), b = tk(db), san = (id: number) => db.all("SELECT ma FROM cl_vi_the WHERE token_id=? AND ma LIKE 'san_%' ORDER BY ma", id).map(x => x.ma), v = (m: string, id = a) => db.get('SELECT * FROM cl_vi_the WHERE ma=? AND token_id=?', m, id)!;
+  xet(db, a, { von_hoa: 12000 }); assert.deepEqual(san(a), ['san_bac_thang', 'san_dong_tien', 'san_moi_ra', 'san_tat_ca', 'san_thu_von', 'san_von_nho']); assert.ok(db.get('SELECT den_at d FROM gia_theo_doi WHERE token_id=?', a)!.d >= T0 + 30 * DAY);
+  const di = (x: number, at: number, id = a, liq = 15000) => { ghiGia(db, cfg, id, 0.001 * x, liq, at); ghiGia(db, cfg, id, 0.001 * x, liq, at + MIN); };
+  di(0.1, T0 + HOUR); assert.equal(v('san_tat_ca').dong_at, null); assert.equal(san(a).includes('san_hoi_sinh'), false); di(1.1, T0 + 9 * DAY); assert.ok(san(a).includes('san_hoi_sinh')); assert.ok(!san(a).includes('san_da_tang')); di(3.5, T0 + 10 * DAY); assert.ok(san(a).includes('san_da_tang'));
+  di(120, T0 + 12 * DAY, a, 2e6); const t = v('san_tat_ca'); assert.ok(t.dong_at && t.thu_ve > 3000 && t.thu_ve < 4000, String(t.thu_ve)); assert.ok(v('san_thu_von').con_lai > 0);
+  const x = bangDau(db, T0 + 20 * DAY).find(y => y.ma === 'san_tat_ca')!; assert.equal(x.x100, 1); assert.ok(x.lai_tb > 70); assert.equal(x.nhom, 'san');
+  xet(db, b, { rui_ro: { chan: ['khong_ban_duoc'], canh_bao: [] } }); di(3.5, T0 + HOUR, b); assert.deepEqual(san(b), []);
+  // Giá vọt khi thanh khoản đã cạn thì không được tính là lên mốc.
+  const c = tk(db); xet(db, c, {}, T0 + 13 * DAY); di(200, T0 + 13 * DAY + HOUR, c, 2); assert.ok(v('san_tat_ca', c).dinh_x < 2);
+  const non = doDuoi(db, cfg, T0 + 14 * DAY).find(y => y.moc === 100)!; assert.ok(non.can > 0.0101 && non.can < 0.011, String(non.can));
+  const d = doDuoi(db, cfg, T0 + 40 * DAY).find(y => y.moc === 100)!; assert.equal(d.n, 2); assert.equal(d.co, 1); assert.ok(d.tren > 0.5 && d.tren < 1); assert.ok(d.can > 0.009 && d.can < 0.012, String(d.can));
 });

@@ -1,7 +1,7 @@
 import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { credibleLiquidity, fetchTokens } from './adapters/dex.ts';
-import { bangDau, dauGia, dauMua, taoThachDau } from './dau-loai.ts';
+import { bangDau, dauGia, doDuoi, dauMua, taoThachDau } from './dau-loai.ts';
 import { CAC_NGAN, LUAT, luatCua, moNgan, MUC_TIEU, NGUNG_LO, thuNgan, xemDau, xemNgan, type Luat, type Ngan } from './ngan.ts';
 import { ghiViec, type HoiRuiRo } from './tac-tu.ts';
 import { DAY, HOUR, MIN, normAddr, type Chain } from './util.ts';
@@ -36,9 +36,10 @@ export type ViThe = { gia: number; sl: number; con: number; dinh: number; buoc: 
 export type LenhBan = { sl: number; gia: number; ly_do: string; het: boolean };
 /** Luật bán dùng chung cho quỹ đang chạy và cho phép thử lại, nên hai bên không lệch nhau. */
 export function xetBan(v: ViThe, gia: number, tk: number, at: number, P: ThamSo | Luat): LenhBan[] {
-  const out: LenhBan[] = [], x = gia / v.gia; v.dinh = Math.max(v.dinh, x);
+  const out: LenhBan[] = [], x = gia / v.gia;
   const ban = (sl: number, g: number, ly_do: string) => { sl = Math.min(sl, v.con); if (sl > 0) { v.con -= sl; if (v.con < v.sl * 1e-9) v.con = 0; out.push({ sl, gia: g, ly_do, het: v.con === 0 }); } };
   if (tk < 1000) { ban(v.con, gia, 'mat_thanh_khoan'); return out; }
+  v.dinh = Math.max(v.dinh, x); // đỉnh chỉ tính khi còn bán được
   // Lệnh chốt lời là lệnh chờ: khớp đúng giá mốc, không hưởng phần giá vọt qua mốc giữa hai lần đo.
   if (v.buoc < 1 && x >= P.chot1_x) { v.buoc = 1; ban(v.sl * P.chot1_pt, v.gia * P.chot1_x, 'chot_lan_1'); }
   if (v.buoc === 1 && x >= P.chot2_x) { v.buoc = 2; ban(v.sl * P.chot2_pt, v.gia * P.chot2_x, 'chot_lan_2'); }
@@ -204,8 +205,8 @@ const hoiLuc = new WeakMap<DB, Map<number, number>>();
 export async function theoDoi(db: DB, cfg: Config, hoi: HoiGia, now: () => number, dung = () => false): Promise<{ hoi: number; co: number }> {
   if (!cfg.quy_ao.bat) return { hoi: 0, co: 0 };
   const luc = hoiLuc.get(db) ?? hoiLuc.set(db, new Map()).get(db)!, t = now(), kq = { hoi: 0, co: 0 };
-  const due = db.all('SELECT g.*, t.chain, EXISTS(SELECT 1 FROM quy_vi_the v WHERE v.token_id=g.token_id AND v.dong_at IS NULL) giu, (SELECT max(tim_at) FROM tim_token x WHERE x.token_id=g.token_id) tim_at FROM gia_theo_doi g JOIN tokens t ON t.id=g.token_id WHERE g.den_at>? OR EXISTS(SELECT 1 FROM quy_vi_the v WHERE v.token_id=g.token_id AND v.dong_at IS NULL)', t).filter(g => {
-    const tuoi = t - (g.tim_at ?? g.tu_at), cho = g.giu || g.cho_gia ? 0 : g.thanh_khoan < 1000 ? HOUR : tuoi < 6 * HOUR ? 2 * MIN : tuoi < DAY ? 5 * MIN : 30 * MIN; return t - (luc.get(g.token_id) ?? g.cuoi_at) >= cho;
+  const due = db.all('SELECT g.*, t.chain, EXISTS(SELECT 1 FROM quy_vi_the v WHERE v.token_id=g.token_id AND v.dong_at IS NULL) giu, (SELECT max(tim_at) FROM tim_token x WHERE x.token_id=g.token_id) tim_at, CASE WHEN g.tu_at<? THEN EXISTS(SELECT 1 FROM cl_vi_the c WHERE c.token_id=g.token_id AND c.dong_at IS NULL AND c.ma LIKE \'dai_%\') ELSE 1 END sat FROM gia_theo_doi g JOIN tokens t ON t.id=g.token_id WHERE g.den_at>? OR EXISTS(SELECT 1 FROM quy_vi_the v WHERE v.token_id=g.token_id AND v.dong_at IS NULL)', t - THEO_DOI, t).filter(g => {
+    const tuoi = t - (g.tim_at ?? g.tu_at), cho = g.giu || g.cho_gia ? 0 : g.thanh_khoan < 1000 ? HOUR : tuoi < 6 * HOUR ? 2 * MIN : tuoi < DAY ? 5 * MIN : g.sat ? 30 * MIN : 6 * HOUR; return t - (luc.get(g.token_id) ?? g.cuoi_at) >= cho;
   }).sort((a, b) => b.giu - a.giu || a.cuoi_at - b.cuoi_at).slice(0, 900);
   for (const chain of ['solana', 'bsc', 'base'] as Chain[]) {
     const ds = due.filter(g => g.chain === chain);
@@ -325,7 +326,7 @@ export function xemQuy(db: DB, cfg: Config, q: { tab?: string | null; loc?: stri
   } else if (q.tab === 'san') {
     out.san = xemDau(db);
   } else if (q.tab === 'dau') {
-    out.bang = bangDau(db, now); out.tu = db.get('SELECT min(mua_at) a FROM cl_vi_the')!.a;
+    out.bang = bangDau(db, now); out.duoi = doDuoi(db, cfg, now); out.tu = db.get('SELECT min(mua_at) a FROM cl_vi_the')!.a;
   } else if (q.tab !== 'tac-tu') {
     const p = phiCua(cfg); out.dang_giu = db.all(`SELECT v.*, ${tk}, g.gia gia_nay, g.thanh_khoan tk_nay, g.cuoi_at FROM quy_vi_the v JOIN tokens t ON t.id=v.token_id LEFT JOIN gia_theo_doi g ON g.token_id=v.token_id WHERE v.dot_id=? AND v.dong_at IS NULL ORDER BY v.id DESC`, d.id).map(v => { const b = khopBan(v.con_lai, v.gia_nay ?? v.gia_mua, v.tk_nay ?? 0, p).usd; return { ...v, dang_co: b, lai_tam: v.thu_ve + b - v.von, x_nay: v.gia_nay == null ? null : v.gia_nay / v.gia_mua }; });
     out.ngan = xemNgan(db, cfg, d); out.chuyen = db.all('SELECT * FROM quy_chuyen WHERE dot_id=? ORDER BY id DESC LIMIT 30', d.id); out.ky = db.all('SELECT * FROM quy_ky WHERE dot_id=? ORDER BY id DESC', d.id); out.chi_tieu = chiTieu(db, cfg, now);

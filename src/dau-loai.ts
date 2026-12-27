@@ -45,14 +45,33 @@ export const DAI_HAN: { ma: string; L: Luat; chon: (x: UngDai, L: Luat) => boole
   { ma: 'dai_von_nho', L: LUAT.tuan, chon: x => x.von_hoa < 1e6 },
   { ma: 'dai_cho_x10', L: { ...LUAT.thang, cat_lo: 0.35, chot1_x: 10, chot1_pt: 0.5, chot2_x: 30, chot2_pt: 0.3 }, chon: () => true },
 ];
+/** Nhóm săn x100: không cắt lỗ, giữ 30 ngày, chấp nhận mất gần hết đa số lệnh để không bán non token tăng cực mạnh. */
+const GIU: Partial<ThamSo> = { ...RONG, cat_lo: 0, giu_gio: 1e6, chot1_x: 5, chot1_pt: 0.2, chot2_x: 100, chot2_pt: 0.5, giam_dinh: 0.85, giam_dinh2: 0.7 };
+export const SAN_X: (ChienLuoc & { sau?: (x: number, day: number) => boolean })[] = [
+  { ma: 'san_tat_ca', P: { ...GIU, chot1_x: 100, chot1_pt: 1 } },
+  { ma: 'san_thu_von', P: GIU },
+  { ma: 'san_bac_thang', P: { ...GIU, chot1_x: 10, chot2_x: 50, chot2_pt: 0.4 } },
+  { ma: 'san_von_nho', P: { ...GIU, mc_max: 15e3 } },
+  { ma: 'san_moi_ra', P: { ...GIU, tuoi_max: 10 } },
+  { ma: 'san_song_sot', P: GIU, chon: r => r.tuoi_phut >= 120 },
+  { ma: 'san_dong_nguoi', P: { ...GIU, holder_min: 300 } },
+  { ma: 'san_sach', P: { ...GIU, top10_max: 15, dev_max: 0.1 }, chon: r => r.top10 != null },
+  { ma: 'san_dong_tien', P: { ...GIU, mua_ban_min: 1.5 }, chon: r => r.mua_rong > 0 },
+  { ma: 'san_volume', P: { ...GIU, vol_liq_min: 10 } },
+  // Hai chiến lược cuối không mua lúc tìm thấy mà chờ đường giá sau đó: x là giá so với lúc tìm thấy, day là đáy từng chạm.
+  { ma: 'san_da_tang', P: GIU, sau: x => x >= 3 },
+  { ma: 'san_hoi_sinh', P: GIU, sau: (x, day) => day <= 0.3 && x >= 1 },
+];
+const SAN = new Set(SAN_X.map(c => c.ma)), nhomCua = (ma: string) => (SAN.has(ma) ? 'san' : DAI.has(ma) ? 'dai' : 'ngay');
 /** Hai chiến lược này luôn đi theo luật đang dùng của ngăn. */
 const luatDai = (db: DB, c: { ma: string; L: Luat }) => (c.ma === 'dai_tuan' ? luatCua(db, 'tuan') : c.ma === 'dai_thang' ? luatCua(db, 'thang') : c.L);
-const DAI = new Set(DAI_HAN.map(c => c.ma)), MOC: Record<string, string> = { ngay: 'ngau_nhien', dai: 'dai_tat_ca' };
-const CO = 40, MOI_GIO = 20, HAN = 6.5 * DAY, HAN_DAI = 29.5 * DAY, AI_NHIN_LAI = 50, AI_TOI_THIEU = 10;
+const DAI = new Set(DAI_HAN.map(c => c.ma)), MOC: Record<string, string> = { ngay: 'ngau_nhien', dai: 'dai_tat_ca', san: 'san_tat_ca' };
+const CO = 40, MOI_GIO = 20, MOI_GIO_SAN = 10, HAN = 6.5 * DAY, HAN_DAI = 29.5 * DAY, AI_NHIN_LAI = 50, AI_TOI_THIEU = 10;
 export const DAU = { lenh: 40, hon: 3, tuoi: 6 * HOUR };
 
 function vao(db: DB, cfg: Config, ma: string, P: ThamSo | Luat, r: { token_id: number; tim_id: number; gia: number; thanh_khoan: number; dau_hieu?: Row }, at: number): boolean {
-  if (db.get('SELECT 1 FROM cl_vi_the WHERE ma=? AND token_id=?', ma, r.token_id) || db.get('SELECT count(*) n FROM cl_vi_the WHERE ma=? AND mua_at>?', ma, at - HOUR)!.n >= MOI_GIO) return false;
+  if (db.get('SELECT 1 FROM cl_vi_the WHERE ma=? AND token_id=?', ma, r.token_id) || db.get('SELECT count(*) n FROM cl_vi_the WHERE ma=? AND mua_at>?', ma, at - HOUR)!.n >= (SAN.has(ma) ? MOI_GIO_SAN : MOI_GIO)) return false;
+  if (SAN.has(ma)) db.run('UPDATE gia_theo_doi SET den_at=max(den_at,?) WHERE token_id=?', at + 30 * DAY, r.token_id);
   const k = khopMua(CO, r.gia, r.thanh_khoan, phiCua(cfg)); db.insert('cl_vi_the', { ma, token_id: r.token_id, tim_id: r.tim_id, tham_so: JSON.stringify(P), dau_hieu: r.dau_hieu ? JSON.stringify(r.dau_hieu) : null, mua_at: at, gia_mua: k.gia, so_luong: k.sl, con_lai: k.sl, dinh_x: r.gia / k.gia, buoc: 0, thu_ve: 0, dang_co: khopBan(k.sl, r.gia, r.thanh_khoan, phiCua(cfg)).usd }); return true;
 }
 /** Chiến lược do bước tối ưu mỗi ngày sinh ra, mã `m` kèm số. Chúng chỉ mua token mới, nên không thể ăn gian bằng dữ liệu đã học. */
@@ -67,7 +86,7 @@ export function taoThachDau(db: DB, P: ThamSo, now: number): number | null {
 }
 /** Gọi khi một token vừa được xét. Token bị thẩm định chặn thì không chiến lược nào được mua. */
 export function dauMua(db: DB, cfg: Config, r: Row, timId: number, at: number): void {
-  for (const c of dangThi(db)) if (!c.ai) { const P = c.ma === 'dang_dung' ? boLoc(db, at).P : { ...BO_LOC_GOC, ...c.P }; if (quaLoc(r, P) && (!c.chon || c.chon(r))) vao(db, cfg, c.ma, P, { token_id: r.token_id, tim_id: timId, gia: r.gia, thanh_khoan: r.thanh_khoan }, at); }
+  for (const c of [...dangThi(db), ...SAN_X.filter(c => !c.sau)]) if (!c.ai) { const P = c.ma === 'dang_dung' ? boLoc(db, at).P : { ...BO_LOC_GOC, ...c.P }; if (quaLoc(r, P) && (!c.chon || c.chon(r))) vao(db, cfg, c.ma, P, { token_id: r.token_id, tim_id: timId, gia: r.gia, thanh_khoan: r.thanh_khoan }, at); }
 }
 /** Những chiến lược dài hạn muốn mua token này mà chưa mua. */
 export const muonDai = (db: DB, tokenId: number, x: UngDai) => { const da = new Set(db.all('SELECT ma FROM cl_vi_the WHERE token_id=?', tokenId).map(v => v.ma)); return DAI_HAN.filter(c => !da.has(c.ma) && c.chon(x, luatDai(db, c))); };
@@ -78,26 +97,37 @@ export function dauAi(db: DB, cfg: Config, timId: number, diem: number, at: numb
   const r = db.get('SELECT m.id tim_id, g.* FROM tim_token m JOIN gia_theo_doi g ON g.token_id=m.token_id WHERE m.id=?', timId); return !!r && r.thanh_khoan >= 1000 && vao(db, cfg, 'ai_chon', boLoc(db, at).P, { token_id: r.token_id, tim_id: timId, gia: r.gia, thanh_khoan: r.thanh_khoan }, at);
 }
 export function dauGia(db: DB, cfg: Config, tokenId: number, gia: number, tk: number, at: number): void {
-  const p = phiCua(cfg);
+  const p = phiCua(cfg), t = tk >= 5000 ? db.get("SELECT id, gia, (SELECT min(day_x*gia) FROM tim_token d WHERE d.token_id=m.token_id AND d.ngan='ngay') day, EXISTS(SELECT 1 FROM tim_token c WHERE c.token_id=m.token_id AND c.quyet_dinh='rui_ro') chan FROM tim_token m WHERE m.token_id=? AND m.ngan='ngay' ORDER BY m.id LIMIT 1", tokenId) : null;
+  if (t && !t.chan) for (const c of SAN_X) if (c.sau?.(gia / t.gia, t.day / t.gia)) vao(db, cfg, c.ma, { ...BO_LOC_GOC, ...c.P }, { token_id: tokenId, tim_id: t.id, gia, thanh_khoan: tk }, at);
   for (const v of db.all('SELECT * FROM cl_vi_the WHERE token_id=? AND dong_at IS NULL', tokenId)) {
     if (at <= v.mua_at) continue; const s: ViThe = { gia: v.gia_mua, sl: v.so_luong, con: v.con_lai, dinh: v.dinh_x, buoc: v.buoc, mua_at: v.mua_at }, ls = xetBan(s, gia, tk, at, JSON.parse(v.tham_so)); let thu = v.thu_ve as number, ly = ls.at(-1)?.ly_do ?? null;
-    for (const l of ls) thu += khopBan(l.sl, l.gia, tk, p).usd; if (s.con && at - v.mua_at >= (DAI.has(v.ma) ? HAN_DAI : HAN)) { thu += khopBan(s.con, gia, tk, p).usd; s.con = 0; ly = 'het_gio'; }
+    for (const l of ls) thu += khopBan(l.sl, l.gia, tk, p).usd; if (s.con && at - v.mua_at >= (nhomCua(v.ma) === 'ngay' ? HAN : HAN_DAI)) { thu += khopBan(s.con, gia, tk, p).usd; s.con = 0; ly = 'het_gio'; }
     db.update('cl_vi_the', v.id, { con_lai: s.con, buoc: s.buoc, dinh_x: s.dinh, thu_ve: thu, dang_co: s.con ? khopBan(s.con, gia, tk, p).usd : 0, ...(!s.con && { dong_at: at, ly_do_ban: ly }) });
   }
 }
 /** Bảy điều kiện một chiến lược phải qua trước khi kết quả trên giấy đáng tin. Ngưỡng z cao vì thử hàng chục chiến lược cùng lúc thì luôn có cái thắng nhờ may. */
-export const KIEM = { ngay: { lenh: 100, tuoi: 12 * HOUR }, dai: { lenh: 40, tuoi: 7 * DAY }, so_ngay: 28, z: 3, phi_them: 0.03 };
+export const KIEM = { ngay: { lenh: 100, tuoi: 12 * HOUR }, dai: { lenh: 40, tuoi: 7 * DAY }, san: { lenh: 500, tuoi: 14 * DAY }, so_ngay: 28, z: 3, phi_them: 0.03 };
 const tk = (v: number[]) => { const n = v.length, tb = n ? v.reduce((s, x) => s + x, 0) / n : 0; return { n, tb, sai: n > 1 ? Math.sqrt(v.reduce((s, x) => s + (x - tb) ** 2, 0) / (n - 1) / n) : 1 }; };
-/** Lãi mỗi lệnh gồm cả phần đang giữ tính theo giá bán ngay. Chặn trần x10 để một token may mắn không quyết định tất cả. */
+/** Lãi mỗi lệnh gồm cả phần đang giữ tính theo giá bán ngay. Chặn trần x10 để một token may mắn không quyết định tất cả; riêng nhóm săn x100 tính đủ, vì token hiếm đó chính là thứ cần đo. */
 export function bangDau(db: DB, now: number, tu = 0, tuoi = 0): Row[] {
-  const m = new Map<string, Row[]>([...dangThi(db), ...DAI_HAN].map(c => [c.ma, []])), moi = new Map(thachDau(db).map(t => [t.ma, t])); for (const v of db.all('SELECT ma, mua_at, thu_ve+dang_co ve, dinh_x, dong_at FROM cl_vi_the WHERE mua_at>=? AND mua_at<=? ORDER BY mua_at, id', tu, now - tuoi)) m.get(v.ma)?.push(v);
-  const lai = (a: Row[]) => a.map(x => Math.min(9, x.ve / CO - 1)), chin = (ma: string) => { const k = KIEM[DAI.has(ma) ? 'dai' : 'ngay']; return (m.get(ma) ?? []).filter(x => x.dong_at || now - x.mua_at >= k.tuoi); };
+  const m = new Map<string, Row[]>([...dangThi(db), ...DAI_HAN, ...SAN_X].map(c => [c.ma, []])), moi = new Map(thachDau(db).map(t => [t.ma, t])); for (const v of db.all('SELECT ma, mua_at, thu_ve+dang_co ve, dinh_x, dong_at FROM cl_vi_the WHERE mua_at>=? AND mua_at<=? ORDER BY mua_at, id', tu, now - tuoi)) m.get(v.ma)?.push(v);
+  // Chỉ xét theo tuổi lệnh: nếu tính cả lệnh đóng sớm thì các lệnh lỗ nhanh sẽ vào sổ trước và kéo lệch kết quả.
+  const chin = (ma: string) => (m.get(ma) ?? []).filter(x => now - x.mua_at >= KIEM[nhomCua(ma)].tuoi);
   return [...m].map(([ma, a]) => {
-    const nhom = DAI.has(ma) ? 'dai' : 'ngay', la_moc = MOC[nhom] === ma, t = tk(lai(a)), v = lai(a), c = chin(ma), lc = lai(c), tc = tk(lc), dau = c[0]?.mua_at ?? now, mo = tk(lai(chin(MOC[nhom]!).filter(x => x.mua_at >= dau - HOUR))), K = KIEM[nhom], z = tc.n > 1 && mo.n > 1 ? (tc.tb - mo.tb) / Math.max(1e-9, Math.hypot(tc.sai, mo.sai)) : null;
-    const cuoi = c.at(-1)?.mua_at ?? now, giua = (dau + cuoi) / 2, nua = [tk(lai(c.filter(x => x.mua_at < giua))), tk(lai(c.filter(x => x.mua_at >= giua)))], bo = [...lc].sort((x, y) => y - x).slice(Math.max(3, Math.ceil(lc.length * 0.05))), them = tk(lc.map(x => (x + 1) * (1 - KIEM.phi_them) ** 2 - 1));
+    const nhom = nhomCua(ma), lai = (a: Row[]) => a.map(x => Math.min(nhom === 'san' ? Infinity : 9, x.ve / CO - 1)), la_moc = MOC[nhom] === ma, t = tk(lai(a)), v = lai(a), c = chin(ma), lc = lai(c), tc = tk(lc), dau = c[0]?.mua_at ?? now, mo = tk(lai(chin(MOC[nhom]!).filter(x => x.mua_at >= dau - HOUR))), K = KIEM[nhom], z = tc.n > 1 && mo.n > 1 ? (tc.tb - mo.tb) / Math.max(1e-9, Math.hypot(tc.sai, mo.sai)) : null;
+    const cuoi = c.at(-1)?.mua_at ?? now, giua = (dau + cuoi) / 2, nua = [tk(lai(c.filter(x => x.mua_at < giua))), tk(lai(c.filter(x => x.mua_at >= giua)))], bo = [...lc].sort((x, y) => y - x).slice(nhom === 'san' ? 1 : Math.max(3, Math.ceil(lc.length * 0.05))), them = tk(lc.map(x => (x + 1) * (1 - KIEM.phi_them) ** 2 - 1));
     let tong = 0, dinh = 0, sut = 0; for (const x of lc) { tong += x; dinh = Math.max(dinh, tong); sut = Math.max(sut, dinh - tong); }
     const kiem = [['du_lenh', tc.n >= K.lenh, tc.n], ['du_ngay', now - dau >= KIEM.so_ngay * DAY && c.length > 0, c.length ? (now - dau) / DAY : 0], ['co_lai', tc.n > 1 && tc.tb - 2 * tc.sai > 0, tc.tb - 2 * tc.sai], ['hon_moc', !la_moc && z !== null && z >= KIEM.z, z], ['hai_nua', nua.every(x => x.n >= 10 && x.tb > 0), Math.min(nua[0]!.tb, nua[1]!.tb)], ['khong_nho_may', bo.length >= 10 && tk(bo).tb > 0, tk(bo).tb], ['chiu_phi', tc.n > 1 && them.tb > 0, them.tb]].map(([k, dat, gia_tri]) => ({ ma: k, dat, gia_tri }));
-    return { ma, nhom, la_moc, ...(moi.has(ma) && { moi: true, tao_at: moi.get(ma)!.tao_at, tham_so: moi.get(ma)!.P }), so_lenh: t.n, dang_giu: a.filter(x => !x.dong_at).length, lai_tb: t.tb, sai: t.sai, thang: t.n ? v.filter(x => x > 0).length / t.n : 0, x2: a.filter(x => x.dinh_x >= 2).length, x5: a.filter(x => x.dinh_x >= 5).length, da_chin: tc.n, sut_max: sut, z, kiem, so_dat: kiem.filter(k => k.dat).length };
+    return { ma, nhom, la_moc, ...(moi.has(ma) && { moi: true, tao_at: moi.get(ma)!.tao_at, tham_so: moi.get(ma)!.P }), so_lenh: t.n, dang_giu: a.filter(x => !x.dong_at).length, lai_tb: t.tb, sai: t.sai, thang: t.n ? v.filter(x => x > 0).length / t.n : 0, x2: a.filter(x => x.dinh_x >= 2).length, x5: a.filter(x => x.dinh_x >= 5).length, x10: a.filter(x => x.dinh_x >= 10).length, x100: a.filter(x => x.dinh_x >= 100).length, da_chin: tc.n, sut_max: sut, z, kiem, so_dat: kiem.filter(k => k.dat).length };
+  });
+}
+/** Bao nhiêu token mua bừa lên được từng mốc, và cần bao nhiêu để hòa vốn nếu bán hết đúng mốc đó. `tren` là mức cao nhất còn hợp lý với độ tin cậy 95%. */
+export function doDuoi(db: DB, cfg: Config, now: number): Row[] {
+  const a = db.all("SELECT dinh_x d, mua_at, (thu_ve+dang_co)/? v FROM cl_vi_the WHERE ma='san_tat_ca'", CO), n = a.length, p = phiCua(cfg), z = 1.96;
+  return [10, 20, 50, 100].map(m => {
+    // Lệnh mới mua chưa kịp lỗ, nên phần còn lại chỉ lấy từ lệnh đủ 14 ngày. Chưa có lệnh nào đủ tuổi thì coi như mất hết.
+    const co = a.filter(x => x.d >= m).length, truot = a.filter(x => x.d < m && now - x.mua_at >= KIEM.san.tuoi), q = n ? co / n : 0, L = truot.length ? truot.reduce((s, x) => s + x.v, 0) / truot.length : 0, W = m * (1 - p.phi) * (1 - p.truot), can = L >= 1 ? 0 : (1 - L) / (W - L);
+    return { moc: m, n, co, ty_le: q, tren: n ? (q + z * z / (2 * n) + z * Math.sqrt(q * (1 - q) / n + z * z / (4 * n * n))) / (1 + z * z / n) : 1, can };
   });
 }
 /** Chỉ những chiến lược diễn đạt trọn vẹn bằng ngưỡng mới chép được sang ngăn ngày. */
