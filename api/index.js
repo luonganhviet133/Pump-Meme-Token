@@ -29,7 +29,7 @@ export async function GET(req) {
     if (p === 'cai-dat') { const id = u.searchParams.get('id'); if (id) { const k = MA.test(id) ? await kv('GET', `mr:kq:${id}`) : null; return tra({ kq: k ? JSON.parse(k) : null }); } const s = await kv('GET', 'mr:may'); return tra({ may: s ? JSON.parse(s) : null, da_doi_mk: !!m }); }
     const s = await kv('GET', 'mr:chup'), c = s ? JSON.parse(gunzipSync(Buffer.from(s, 'base64')).toString('utf8')) : null;
     if (p === 'meta') return tra({ mode: 'live', online: true, now: c?.at ?? Date.now(), tz: c?.tz, thu_thap: { chay: !!c && Date.now() - c.at < 6 * 60000, luc: c?.at ?? null } });
-    if (p !== 'quy') return tra({ error: 'Không có đường dẫn này' }, 404); if (!c) return tra({ error: 'Chưa nhận được số liệu. Kiểm tra ứng dụng trên máy đang chạy.' }, 503);
+    if (p === 'day' && c?.day) return tra(c.day); if (!['quy', 'day'].includes(p)) return tra({ error: 'Không có đường dẫn này' }, 404); if (!c || p === 'day') return tra({ error: 'Chưa nhận được số liệu. Kiểm tra ứng dụng trên máy đang chạy.' }, 503);
     const t = u.searchParams.get('tab') || 'tong-quan', q = c.quy, k = t === 'tim' ? `tim:${u.searchParams.get('loc') || 'dat'}` : t; return Object.hasOwn(q, k) ? tra(q[k]) : tra({ error: 'Không có phần này' }, 404);
   } catch (e) { console.error(e.message); return tra({ error: 'Chưa đọc được số liệu' }, 502); }
 }

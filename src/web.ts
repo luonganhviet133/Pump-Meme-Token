@@ -11,6 +11,7 @@ import { D, DAY, ROOT, clock, errText, isChain, loadEnv, log, napEnv, num, setCl
 import { hashOf } from './config.ts';
 import { quanTri } from './guide.ts';
 import { xemQuy } from './quy.ts';
+import { xemDay } from './day-trade.ts';
 import { xemTacTu } from './tac-tu.ts';
 import { bangDieuKhien, loiDk, type DieuKhien } from './dieu-khien.ts';
 import { giayNgu, lamViec, type Viec } from './setup.ts';
@@ -113,6 +114,7 @@ export function startWeb(port: number, openDb: (m: Mode) => DB, defaultMode: Mod
         const rows = db.all(`SELECT s.*, t.symbol, t.name, t.chain, t.address, t.launchpad, p.dex, p.last_liq, p.address pool FROM scores s JOIN tokens t ON t.id=s.token_id JOIN pools p ON p.id=s.pool_id WHERE s.day=? AND s.config_hash=? ORDER BY s.${prof} IS NULL, s.${prof} DESC, t.symbol LIMIT 300`, day, hash);
         return { ngay: day, trong_so: use.xep_hang, phien_ban: hash, cac_ngay: db.all('SELECT DISTINCT t FROM candles WHERE tf=? ORDER BY t DESC LIMIT 60', '1d').map(x => x.t).filter((t: number) => t <= lastClosedDay(now)), rows: rows.filter(r => !f.chain || r.chain === f.chain).map(r => ({ ...r, components: JSON.parse(r.components), thanh_khoan_cao_rui_ro: r.last_liq != null && isChain(r.chain) && D(r.last_liq).lt(use.chat_luong.thanh_khoan_xac_nhan[r.chain]) })) };
       }
+      case 'day': return xemDay(db, use, now);
       case 'quy': if (q.get('tab') === 'tac-tu') return { ...xemQuy(db, use, { tab: 'tac-tu' }, now), tac_tu: xemTacTu(db, use, now) }; return xemQuy(db, use, { tab: q.get('tab'), loc: q.get('loc'), dot: Number(q.get('dot')) || undefined }, now);
       case 'dieu-khien': { const live = openDb('live'); if (!post) return bang.xem(live); try { return await bang.lam(live, body.viec); } catch (e) { return loiDk(e); } }
       case 'quan-tri': return quanTri(db, use, now, await giayNgu(viec.chay));

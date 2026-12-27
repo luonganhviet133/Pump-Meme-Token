@@ -32,3 +32,6 @@ details summary{cursor:pointer;padding:4px 0}dl{display:grid;grid-template-colum
 @media(prefers-reduced-motion:no-preference){button,nav a{transition:background-color .15s,color .15s}}
 .ld{margin:6px 0;padding:0;list-style:none}.ld li{padding:2px 0;white-space:normal}
 .dk{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:0}.log{max-height:320px;overflow:auto;margin:0;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.stat b span { font: inherit; }
+.stat b .ok { color: var(--good-t); }
+.stat b .no { color: var(--bad-t); }

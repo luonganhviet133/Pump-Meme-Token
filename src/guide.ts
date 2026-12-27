@@ -12,8 +12,8 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.11.0';
-const V1 = '1.0.0', B110 = '1.10.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
+export const BAN = '1.12.0';
+const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
 
@@ -143,6 +143,10 @@ export const THONG_SO: ThongSo[] = [
     ['quy_ngan.ma quy_ngan.tien_mat quy_ngan.von_goc quy_ngan.nhan quy_ngan.chuyen quy_ngan.lai_chot quy_ngan.dinh_lai', 'Ba ngăn vốn', 'Tiền mặt, vốn ban đầu, tiền được nuôi, tiền đã nuôi ngăn khác, lãi đã chốt và mức lãi cao nhất từng có.', 'Vốn ròng = ban đầu + được nuôi - đã nuôi. Chỉ phần lãi vượt mức cao nhất cũ mới được chuyển, nên lúc đang gỡ lỗ ngăn giữ lại tiền.', TINH, 'Quỹ ảo', B17],
     ['quy_chuyen.at quy_chuyen.tu quy_chuyen.den quy_chuyen.usd', 'Sổ chuyển lãi', 'Lúc chuyển, từ ngăn nào sang ngăn nào, bao nhiêu tiền.', 'Xem tiền ngắn hạn đã nuôi dài hạn được bao nhiêu.', TINH, 'Quỹ ảo', B17],
     ['quy_ky.bat_dau quy_ky.ket_thuc quy_ky.dau quy_ky.cuoi', 'Chu kỳ đo mục tiêu', 'Giá trị quỹ đầu và cuối mỗi chu kỳ.', 'So các chu kỳ để biết quỹ đang tốt lên hay kém đi.', TINH, 'Quỹ ảo', B17],
+    ['dt_lenh.luat dt_lenh.coin dt_lenh.chieu dt_lenh.kieu dt_lenh.ly_do dt_lenh.tin_at', 'Tín hiệu SMC', 'Bộ luật, coin, chiều 1 là mua và -1 là bán khống, kiểu phá cấu trúc và lý do vào lệnh. BOS là phá thuận xu hướng, CHoCH là phá đảo xu hướng.', 'Biết vì sao có lệnh.', 'Tính từ nến Binance đã đóng', 'Quỹ Day Trade', BAN],
+    ['dt_lenh.vao dt_lenh.sl dt_lenh.tp dt_lenh.het_cho dt_lenh.giu dt_lenh.so_luong dt_lenh.rui_ro_usd', 'Kế hoạch lệnh', 'Giá chờ khớp, giá cắt lỗ, giá chốt lời, hạn chờ, số giờ giữ tối đa, khối lượng và số tiền mất nếu cắt lỗ.', 'Kiểm tra rủi ro trước khi lệnh khớp.', 'Tính', 'Quỹ Day Trade', BAN],
+    ['dt_lenh.tt dt_lenh.mo_at dt_lenh.dong_at dt_lenh.gia_dong dt_lenh.ly_do_dong dt_lenh.lai_usd dt_lenh.lai_r dt_lenh.gia_cuoi dt_lenh.cuoi_at dt_lenh.xet_den', 'Kết quả lệnh Day Trade', 'Trạng thái, lúc khớp, lúc đóng, lý do đóng, lãi lỗ sau phí. lai_r là lãi lỗ chia cho số tiền rủi ro.', 'So các bộ luật bằng R trung bình, vì khối lượng mỗi lệnh khác nhau.', 'Nến 15 phút Binance Futures', 'Quỹ Day Trade', BAN],
+    ['dt_gia_tri.at dt_gia_tri.gia_tri', 'Giá trị Quỹ Day Trade', 'Giá trị quỹ mỗi 10 phút, gồm lãi lỗ tạm tính của lệnh đang mở.', 'Thấy mức sụt giảm theo thời gian.', 'Tính', 'Quỹ Day Trade', BAN],
     ['theo_dau.ngan theo_dau.lan_dau theo_dau.lan_cuoi theo_dau.so_lan theo_dau.gia_dau theo_dau.gia theo_dau.tk_dau theo_dau.thanh_khoan theo_dau.von_hoa theo_dau.tuoi_ngay theo_dau.trang_thai', 'Theo dấu dài hạn', 'Token hợp ngăn nào, thấy từ khi nào, bao nhiêu lần, giá và thanh khoản lúc đầu và hiện tại. Tuổi tính từ lúc tạo pool.', 'Ngăn tuần cần quan sát từ 2 giờ, ngăn tháng từ 24 giờ. Vốn hóa có thể là FDV khi nguồn không cho vốn hóa.', 'GeckoTerminal', 'Quỹ ảo', B17],
     ['theo_dau.diem theo_dau.ly_do tim_token.diem', 'Điểm dấu hiệu', 'Tổng năm dấu hiệu, mỗi dấu hiệu tối đa 20: người mua so với người bán, nhịp giao dịch, thanh khoản so với vốn hóa, độ bền, giá chưa chạy quá xa.', 'Mua từ 60 điểm ở ngăn tuần và 65 điểm ở ngăn tháng. Trọng số là điểm khởi đầu, cần kết quả thật để kiểm chứng.', TINH, 'Quỹ ảo', B17],
     ['theo_dau.rui_ro theo_dau.xet_at', 'Thẩm định khi theo dấu', 'Kết quả thẩm định hợp đồng gần nhất và lúc xét.', 'Token bị chặn thì không chiến lược dài hạn nào mua. Xét lại sau 24 giờ.', 'GoPlus', 'Quỹ ảo', B18],
@@ -152,7 +156,7 @@ export const THONG_SO: ThongSo[] = [
     ['cl_vi_the.ma cl_vi_the.tham_so', 'Chiến lược thi đấu', 'Lệnh ảo này thuộc chiến lược nào và dùng ngưỡng nào.', 'Xem bảng ở Quỹ ảo, tab Đấu chiến lược.', TINH, 'Quỹ ảo', B16],
     ['cl_vi_the.mua_at cl_vi_the.gia_mua cl_vi_the.so_luong cl_vi_the.con_lai cl_vi_the.buoc cl_vi_the.dong_at cl_vi_the.ly_do_ban', 'Lệnh thi đấu', 'Lúc mua, giá mua sau phí, lượng còn giữ, mốc đã chốt, lúc bán và lý do.', 'Luật khớp lệnh giống quỹ chính nên so được với nhau.', TINH, 'Quỹ ảo', B16],
     ['cl_vi_the.thu_ve cl_vi_the.dang_co cl_vi_the.dinh_x', 'Kết quả thi đấu', 'Tiền đã thu, tiền thu được nếu bán ngay và đỉnh x.', 'Lãi mỗi lệnh = (đã thu + đang có) / 40 trừ 1. Chỉ tin khi cột Kiểm định đạt đủ bảy điều kiện.', TINH, 'Quỹ ảo', B16],
-    ['cl_vi_the.id cl_vi_the.token_id cl_vi_the.tim_id tac_tu.id tim_token.id tim_token.token_id gia_theo_doi.token_id tim_gia.token_id quy_dot.id quy_ngan.dot_id quy_chuyen.id quy_chuyen.dot_id quy_ky.id quy_ky.dot_id theo_dau.token_id luat_ngan.id thach_dau.id quy_vi_the.id quy_vi_the.dot_id quy_vi_the.tim_id quy_vi_the.token_id quy_vi_the.bo_loc_id quy_khop.id quy_khop.vi_the_id quy_gia_tri.dot_id bo_loc.id', 'Mã nối của quỹ ảo', 'Số nội bộ nối lượt tìm, lệnh, đợt và bộ lọc.', 'Dùng khi tự truy vấn cơ sở dữ liệu.', TINH, 'Dữ liệu lưu', B13],
+    ['dt_lenh.id cl_vi_the.id cl_vi_the.token_id cl_vi_the.tim_id tac_tu.id tim_token.id tim_token.token_id gia_theo_doi.token_id tim_gia.token_id quy_dot.id quy_ngan.dot_id quy_chuyen.id quy_chuyen.dot_id quy_ky.id quy_ky.dot_id theo_dau.token_id luat_ngan.id thach_dau.id quy_vi_the.id quy_vi_the.dot_id quy_vi_the.tim_id quy_vi_the.token_id quy_vi_the.bo_loc_id quy_khop.id quy_khop.vi_the_id quy_gia_tri.dot_id bo_loc.id', 'Mã nối của quỹ ảo', 'Số nội bộ nối lượt tìm, lệnh, đợt và bộ lọc.', 'Dùng khi tự truy vấn cơ sở dữ liệu.', TINH, 'Dữ liệu lưu', B13],
   ]),
   ...n('Kỹ thuật', [
     ['tokens.id pools.id pools.token_id pool_ref_log.id pool_ref_log.token_id sightings.id sightings.token_id sightings.pool_id chain_events.id chain_events.token_id chain_events.pool_id observations.id observations.token_id observations.pool_id observations.event_id strategies.id config_versions.id calls.id calls.token_id calls.pool_id calls.obs_id call_state.call_id call_windows.call_id milestones.id milestones.call_id milestones.obs_id call_flags.id call_flags.call_id call_flags.obs_id call_flags.event_id outbox.id outbox.call_id source_gaps.id topics.id topics.topic_id candles.pool_id scores.token_id scores.pool_id watchlist.token_id smoke.id', 'Mã liên kết', 'Số thứ tự nội bộ nối các bảng với nhau.', 'Chỉ cần khi ghép các tệp CSV.', TINH, 'CSV'],
@@ -273,6 +277,7 @@ export const TINH_NANG: TinhNang[] = [
   t('trang', 'nghien-cuu', 'Nghiên cứu', 'So thông tin đã có lúc báo giữa nhóm đạt mốc và nhóm không đạt.', 'Cần nhiều call đã kết thúc cửa sổ. Mẫu ít thì khác biệt chưa nói lên điều gì.'),
   t('trang', 'nguon', 'Nguồn', 'Tình trạng từng nguồn, khoảng thiếu, tin Telegram, xuất CSV và sao lưu.', 'Xem đầu tiên khi dữ liệu đứng yên.'),
   t('trang', 'cau-hinh', 'Cấu hình', 'Đổi ngưỡng, bật tắt nguồn và nhóm tin.', 'Sửa rồi bấm Lưu cấu hình. Ứng dụng tự nạp lại sau vài giây.'),
+  t('trang', 'day', 'Quỹ Day Trade', 'Lệnh ảo theo SMC trên 10 coin lớn của Binance Futures, giá trị quỹ và bảng so sánh tám bộ luật.', 'Xem cột Kết luận. Dưới 30 lệnh thì chưa nói được bộ luật nào tốt.', BAN),
   t('trang', 'quy', 'Quỹ ảo', 'Token bộ lọc tìm được, lệnh mua bán ảo, giá trị quỹ so với mục tiêu và nhật ký tối ưu bộ lọc.', 'Mở Tổng quan mỗi ngày. Tab Lượt tìm, mục x5 bị bỏ lỡ, cho biết bộ lọc đang sai ở đâu.', B13),
   t('trang', 'quan-tri', 'Quản trị', 'Việc cần thiết lập, từ điển thông số, hướng dẫn và nhật ký nâng cấp.', 'Mở tab Thiết lập để xem việc còn thiếu; mở Nâng cấp sau mỗi lần cập nhật.', B11),
   t('trang', 'dieu-khien', 'Điều khiển', 'Khởi động lại, tạm dừng, tắt, cập nhật website và xem nhật ký bằng nút bấm.', 'Khi thấy thông báo Có mã mới, bấm Khởi động lại.', B15),
@@ -298,7 +303,8 @@ export const TINH_NANG: TinhNang[] = [
   t('nen', 'goplus', 'Thẩm định hợp đồng', 'Hỏi GoPlus về token đạt bộ lọc trước khi mua ảo.', 'Miễn phí, không cần khóa. Tắt ở tac_tu.tham_dinh.', B14),
   t('nen', 'nghien_cuu', 'Nghiên cứu AI', 'Gửi số liệu công khai của token cho dịch vụ AI và ghi ý kiến.', 'Có trần chi phí mỗi ngày. Không gửi thông tin cá nhân hay khóa khác.', B14),
   t('nen', 'giam_sat', 'Giám sát và báo cáo', 'Kiểm quỹ mỗi phút, báo cáo mỗi ngày.', 'Tin gửi qua Telegram nếu đã kết nối.', B14),
-  t('nen', 'quan_tri_xa', 'Quản trị từ website', 'Nhận khóa AI, Telegram, RPC đã mã hóa từ website mỗi 30 giây, kiểm tra rồi lưu vào .env.', 'Vào website, mở Quản trị, nhập mật khẩu website rồi điền khóa. Máy phải đang chạy.', BAN),
+  t('nen', 'day_trade', 'Quỹ Day Trade', 'Mỗi phút xem nến vừa đóng của Binance, tìm tín hiệu SMC, khớp và đóng lệnh ảo.', 'Trang Quỹ Day Trade. Tắt bằng quy_day_trade.bat trong Cấu hình.', BAN),
+  t('nen', 'quan_tri_xa', 'Quản trị từ website', 'Nhận khóa AI, Telegram, RPC đã mã hóa từ website mỗi 30 giây, kiểm tra rồi lưu vào .env.', 'Vào website, mở Quản trị, nhập mật khẩu website rồi điền khóa. Máy phải đang chạy.', B111),
   t('nen', 'online', 'Website online', 'Gửi bản chụp quỹ ảo lên Vercel mỗi 2 phút để xem từ xa.', 'Máy tắt thì website giữ số liệu cũ và báo bộ thu thập không chạy.', B14),
   t('nen', 'san_dai', 'Theo dấu dài hạn', 'Mỗi 30 phút đọc danh sách token giao dịch nhiều, chấm điểm và mua ảo cho ngăn tuần và tháng.', 'Quỹ ảo, tab Theo dấu dài hạn. Cần bật nguồn GeckoTerminal.', B17),
   t('nen', 'dau_loai', 'Đấu chiến lược', 'Chạy song song 42 cách mua bán ảo, kiểm định từng cách và chọn cách thắng cho ngăn ngày.', 'Quỹ ảo, tab Đấu chiến lược. Tắt tự đổi ở quy_ao.tu_toi_uu.', B16),
@@ -344,7 +350,11 @@ export const CACH_DOC: [string, string][] = [
 
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
-  { ban: BAN, ngay: '2026-12-28', dau: '62ea2e68a062', muc: [
+  { ban: BAN, ngay: '2026-12-28', dau: '9bf3e095d36f', muc: [
+    'Quỹ Day Trade: 1.000 USD ảo, giao dịch 10 coin lớn trên giá Binance Futures theo phương pháp SMC.',
+    'Tám bộ luật SMC chạy song song, mỗi bộ một sổ riêng, so với kết quả thử trên hai năm dữ liệu.',
+    'Vào Quỹ Day Trade trên máy hoặc website. Tin khớp và đóng lệnh gửi qua Telegram khi đã kết nối.' ] },
+  { ban: B111, ngay: '2026-12-28', dau: '62ea2e68a062', muc: [
     'Trang Quản trị trên website: nhập khóa AI, Telegram và RPC từ xa, không phải sửa tệp .env.',
     'Khóa được mã hóa trên trình duyệt; website và nơi lưu không đọc được, chỉ máy chạy ứng dụng mở được.',
     'Đổi mật khẩu website ngay trên website. Quên thì bấm Dùng lại mật khẩu ban đầu ở trang Điều khiển.' ] },
