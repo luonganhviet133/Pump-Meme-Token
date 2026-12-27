@@ -8,13 +8,14 @@ import { MIN } from './util.ts';
 export const COIN = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'LINK', 'ADA', 'AVAX', 'SUI'];
 /** Phí Binance Futures bậc thường: 0,02% lệnh chờ, 0,05% lệnh thị trường. Trượt giá và funding là ước tính, luôn tính là chi phí. */
 export const GIA: Gia = { maker: 0.0002, taker: 0.0005, truot: 0.0002, funding: 0.0001 };
-export type Quy = 'day' | 'scalp';
-/** Hai quỹ dùng chung một máy khớp lệnh. buoc: phút của nến dùng để khớp và đóng lệnh. */
-export const QUY: Record<Quy, { chinh: string; buoc: number; dat: string; ten: string }> = { day: { chinh: 'chinh', buoc: 15, dat: 'dt', ten: 'Quỹ Day Trade' }, scalp: { chinh: 's5', buoc: 1, dat: 'sc', ten: 'Quỹ Scalping' } };
+export type Quy = 'day' | 'scalp' | 'lieu';
+/** Các quỹ dùng chung một máy khớp lệnh. buoc: phút của nến dùng để khớp và đóng lệnh. */
+export const QUY: Record<Quy, { chinh: string; buoc: number; dat: string; ten: string }> = { day: { chinh: 'chinh', buoc: 15, dat: 'dt', ten: 'Quỹ Day Trade' }, scalp: { chinh: 's5', buoc: 1, dat: 'sc', ten: 'Quỹ Scalping' }, lieu: { chinh: 'r5_x5', buoc: 1, dat: 'lr', ten: 'Quỹ Scalping rủi ro' } };
 const S: LuatSmc = { khung: 5, huong: 60, n: 6, quet: 0, vung: 'fvg', rr: 2, nua: true, phien: false, cho: 12, giu: 6, toi_thieu: 0.004 };
+const R: LuatSmc = { khung: 5, huong: 240, n: 10, quet: 12, vung: 'fvg', rr: 5, nua: false, phien: false, cho: 12, giu: 24, toi_thieu: 0.004 };
 const G: LuatSmc = { khung: 60, huong: 1440, n: 6, quet: 0, vung: 'fvg', rr: 2.5, nua: true, phien: false, cho: 12, giu: 24 };
 /** hoc và kiem: lãi trung bình mỗi lệnh theo R ở 16 tháng đầu và 8 tháng sau, thử trên nến 15 phút của 10 coin từ 28/12/2024 đến 28/12/2026.
- *  Scalping: 100 ngày đầu và 50 ngày sau, thử trên nến 1 phút của 6 coin từ 31/07/2026, vào lệnh trễ 1 phút. */
+ *  Hai quỹ scalping: hoc là 5 tháng 03 đến 07/2026, kiem là 5 tháng 08 đến 12/2026, nến 1 phút của 6 coin, vào lệnh trễ 1 phút. */
 export const LUAT_DT: Record<string, { quy: Quy; ten: string; mo_ta: string; L: LuatSmc; lenh: number; hoc: number; kiem: number }> = {
   chinh: { quy: 'day', ten: 'FVG 1 giờ', mo_ta: 'FVG ở nửa giá tốt của nhịp, thuận xu hướng ngày, chốt lời 2,5 lần rủi ro', L: G, lenh: 356, hoc: 0.181, kiem: 0.075 },
   rr2: { quy: 'day', ten: 'FVG 1 giờ, chốt sớm', mo_ta: 'Như luật chính, chốt lời 2 lần rủi ro', L: { ...G, rr: 2 }, lenh: 293, hoc: 0.162, kiem: 0.178 },
@@ -24,12 +25,18 @@ export const LUAT_DT: Record<string, { quy: Quy; ten: string; mo_ta: string; L: 
   h4: { quy: 'day', ten: 'FVG phiên Âu Mỹ', mo_ta: 'Xu hướng 4 giờ, chỉ vào trong phiên London và New York', L: { ...G, huong: 240, phien: true }, lenh: 263, hoc: 0.088, kiem: 0.072 },
   quet15: { quy: 'day', ten: 'Quét thanh khoản 15 phút', mo_ta: 'Quét đỉnh đáy rồi phá cấu trúc trên nến 15 phút, vào ở FVG, chốt lời 1,5 lần rủi ro', L: { khung: 15, huong: 240, n: 6, quet: 12, vung: 'fvg', rr: 1.5, nua: false, phien: false, cho: 24, giu: 12 }, lenh: 805, hoc: 0.046, kiem: -0.182 },
   ob15: { quy: 'day', ten: 'Khối lệnh 15 phút', mo_ta: 'Phá cấu trúc trên nến 15 phút, chờ về khối lệnh, thuận xu hướng 4 giờ', L: { khung: 15, huong: 240, n: 6, quet: 0, vung: 'ob', rr: 2.5, nua: false, phien: false, cho: 24, giu: 12 }, lenh: 4288, hoc: -0.087, kiem: -0.158 },
-  s5: { quy: 'scalp', ten: 'FVG 5 phút', mo_ta: 'FVG ở nửa giá tốt của nhịp, thuận xu hướng 1 giờ, chốt lời 2 lần rủi ro', L: S, lenh: 169, hoc: 0.348, kiem: -0.14 },
-  s5_nhieu: { quy: 'scalp', ten: 'FVG 5 phút, nhiều lệnh', mo_ta: 'Đỉnh đáy cần 3 nến, không đòi nửa giá tốt', L: { ...S, n: 3, nua: false }, lenh: 569, hoc: 0.041, kiem: -0.2 },
-  s5_phien: { quy: 'scalp', ten: 'FVG 5 phút, phiên Âu Mỹ', mo_ta: 'Xu hướng 4 giờ, chỉ vào trong phiên London và New York', L: { ...S, huong: 240, n: 3, nua: false, phien: true }, lenh: 327, hoc: 0.129, kiem: -0.225 },
-  s5_ob: { quy: 'scalp', ten: 'Khối lệnh có FVG 5 phút', mo_ta: 'Chờ giá về khối lệnh có FVG đi kèm, thuận xu hướng 4 giờ', L: { ...S, huong: 240, n: 3, vung: 'ob_fvg', nua: false }, lenh: 347, hoc: 0.11, kiem: -0.152 },
-  s1: { quy: 'scalp', ten: 'Khối lệnh có FVG 1 phút', mo_ta: 'Nến 1 phút, thuận xu hướng 1 giờ, chốt lời 3 lần rủi ro, giữ tối đa 2 giờ', L: { ...S, khung: 1, cho: 30, giu: 2, n: 10, vung: 'ob_fvg', rr: 3, nua: false }, lenh: 221, hoc: 0.179, kiem: 0.012 },
-  s1_quet: { quy: 'scalp', ten: 'Quét thanh khoản 1 phút', mo_ta: 'Quét đỉnh đáy rồi phá cấu trúc trên nến 1 phút, giữ tối đa 2 giờ', L: { ...S, khung: 1, cho: 30, giu: 2, n: 3, quet: 12, vung: 'ob_fvg', nua: false }, lenh: 132, hoc: 0.214, kiem: -0.175 },
+  s5: { quy: 'scalp', ten: 'FVG 5 phút', mo_ta: 'FVG ở nửa giá tốt của nhịp, thuận xu hướng 1 giờ, chốt lời 2 lần rủi ro', L: S, lenh: 307, hoc: -0.17, kiem: 0.088 },
+  s5_nhieu: { quy: 'scalp', ten: 'FVG 5 phút, nhiều lệnh', mo_ta: 'Đỉnh đáy cần 3 nến, không đòi nửa giá tốt', L: { ...S, n: 3, nua: false }, lenh: 1087, hoc: -0.122, kiem: -0.079 },
+  s5_phien: { quy: 'scalp', ten: 'FVG 5 phút, phiên Âu Mỹ', mo_ta: 'Xu hướng 4 giờ, chỉ vào trong phiên London và New York', L: { ...S, huong: 240, n: 3, nua: false, phien: true }, lenh: 634, hoc: -0.13, kiem: -0.044 },
+  s5_ob: { quy: 'scalp', ten: 'Khối lệnh có FVG 5 phút', mo_ta: 'Chờ giá về khối lệnh có FVG đi kèm, thuận xu hướng 4 giờ', L: { ...S, huong: 240, n: 3, vung: 'ob_fvg', nua: false }, lenh: 651, hoc: -0.141, kiem: -0.025 },
+  s1: { quy: 'scalp', ten: 'Khối lệnh có FVG 1 phút', mo_ta: 'Nến 1 phút, thuận xu hướng 1 giờ, chốt lời 3 lần rủi ro, giữ tối đa 2 giờ', L: { ...S, khung: 1, cho: 30, giu: 2, n: 10, vung: 'ob_fvg', rr: 3, nua: false }, lenh: 372, hoc: -0.329, kiem: 0.087 },
+  s1_quet: { quy: 'scalp', ten: 'Quét thanh khoản 1 phút', mo_ta: 'Quét đỉnh đáy rồi phá cấu trúc trên nến 1 phút, giữ tối đa 2 giờ', L: { ...S, khung: 1, cho: 30, giu: 2, n: 3, quet: 12, vung: 'ob_fvg', nua: false }, lenh: 207, hoc: -0.338, kiem: 0.005 },
+  r5_x5: { quy: 'lieu', ten: 'Quét thanh khoản 5 phút, chốt x5', mo_ta: 'Quét đỉnh đáy, phá cấu trúc rồi về FVG 5 phút, thuận xu hướng 4 giờ, chốt lời 5 lần rủi ro', L: R, lenh: 148, hoc: 0.398, kiem: 0.316 },
+  r5: { quy: 'lieu', ten: 'Quét thanh khoản 5 phút, chốt x10', mo_ta: 'Như bộ chính, chốt lời 10 lần rủi ro', L: { ...R, rr: 10 }, lenh: 145, hoc: -0.002, kiem: 0.593 },
+  r5_ngan: { quy: 'lieu', ten: 'Quét thanh khoản 5 phút, nhịp ngắn', mo_ta: 'Đỉnh đáy cần 3 nến, FVG ở nửa giá tốt, chốt lời 10 lần rủi ro', L: { ...R, n: 3, nua: true, rr: 10 }, lenh: 174, hoc: -0.322, kiem: 0.198 },
+  r5_day: { quy: 'lieu', ten: 'FVG 5 phút, chốt x10', mo_ta: 'Không cần quét thanh khoản, FVG ở nửa giá tốt', L: { ...R, n: 3, quet: 0, nua: true, rr: 10 }, lenh: 357, hoc: -0.401, kiem: 0.111 },
+  r1: { quy: 'lieu', ten: 'Khối lệnh có FVG 1 phút, chốt x10', mo_ta: 'Nến 1 phút, thuận xu hướng 1 giờ, chốt lời 10 lần rủi ro', L: { ...R, khung: 1, huong: 60, quet: 0, vung: 'ob_fvg', cho: 30, nua: true, rr: 10 }, lenh: 154, hoc: -0.131, kiem: 0.528 },
+  r1_x5: { quy: 'lieu', ten: 'Khối lệnh có FVG 1 phút, chốt x5', mo_ta: 'Như bộ trên, chốt lời 5 lần rủi ro', L: { ...R, khung: 1, huong: 60, quet: 0, vung: 'ob_fvg', cho: 30, nua: true }, lenh: 158, hoc: -0.281, kiem: 0.449 },
 };
 const lim = new Limiter(120), F = 'https://fapi.binance.com/fapi/v1';
 export type Nguon = { nen: (coin: string, phut: number, n: number, tu?: number) => Promise<Nen[]>; gia: () => Promise<Record<string, number>> };
@@ -91,15 +98,17 @@ export async function chayDay(db: DB, cfg: Config, kho: KhoNen, ng: Nguon, now: 
   }
   const gia = await ng.gia(); db.tx(() => {
     for (const l of db.all("SELECT id, coin FROM dt_lenh WHERE tt IN ('cho','mo')")) if (gia[l.coin]) db.run('UPDATE dt_lenh SET gia_cuoi=?, cuoi_at=? WHERE id=?', gia[l.coin], now, l.id);
-    const c = db.get('SELECT max(at) a FROM dt_gia_tri')!.a, v = (m: Quy): number | null => { const x = db.setting(`${QUY[m].dat}_von`); return x ? giaTri(db, Number(x), QUY[m].chinh) : null; }; if (!c || now - c >= 10 * MIN) db.insert('dt_gia_tri', { at: now, gia_tri: v('day') ?? 0, scalp: v('scalp') }, 'OR IGNORE');
+    const c = db.get('SELECT max(at) a FROM dt_gia_tri')!.a, v = (m: Quy): number | null => { const x = db.setting(`${QUY[m].dat}_von`); return x ? giaTri(db, Number(x), QUY[m].chinh) : null; }; if (!c || now - c >= 10 * MIN) db.insert('dt_gia_tri', { at: now, gia_tri: v('day') ?? 0, scalp: v('scalp'), lieu: v('lieu') }, 'OR IGNORE');
   });
   const d = (tt: string): number => ds.reduce((s, m) => s + db.get('SELECT count(*) n FROM dt_lenh WHERE tt=? AND luat=?', tt, QUY[m].chinh)!.n, 0); return { moi, mo: d('mo'), cho: d('cho'), loi: [...loi] };
 }
-const caiDat = (cfg: Config, ma: Quy) => ma === 'day' ? cfg.quy_day_trade : cfg.quy_scalping;
+const caiDat = (cfg: Config, ma: Quy) => ma === 'day' ? cfg.quy_day_trade : ma === 'scalp' ? cfg.quy_scalping : cfg.quy_scalping_rui_ro;
+/** Các quỹ đang bật trong cấu hình. */
+export const quyBat = (cfg: Config): Quy[] => (Object.keys(QUY) as Quy[]).filter(m => caiDat(cfg, m).bat);
 const tam = (l: Row): number => l.tt === 'mo' && l.gia_cuoi ? ((l.gia_cuoi - l.vao) * l.chieu - l.vao * (GIA.maker + GIA.taker)) * l.so_luong : 0;
 function giaTri(db: DB, von: number, luat: string): number { return soDu(db, luat, von) + db.all("SELECT * FROM dt_lenh WHERE luat=? AND tt='mo'", luat).reduce((s, l) => s + tam(l), 0); }
 
-export function xemDay(db: DB, cfg: Config, now: number): Row { return { now, quy: { day: xemQuyNay(db, cfg, 'day'), scalp: xemQuyNay(db, cfg, 'scalp') } }; }
+export function xemDay(db: DB, cfg: Config, now: number): Row { return { now, quy: { day: xemQuyNay(db, cfg, 'day'), scalp: xemQuyNay(db, cfg, 'scalp'), lieu: xemQuyNay(db, cfg, 'lieu') } }; }
 function xemQuyNay(db: DB, cfg: Config, ma: Quy): Row {
   const Q = QUY[ma], q = caiDat(cfg, ma), tu = Number(db.setting(`${Q.dat}_tu`)) || null, von = Number(db.setting(`${Q.dat}_von`)) || q.von_usd, gon = (l: Row): Row => ({ ...l, lai_tam: tam(l) });
   const bang = Object.entries(LUAT_DT).filter(([, x]) => x.quy === ma).map(([m, x]) => {
@@ -107,6 +116,6 @@ function xemQuyNay(db: DB, cfg: Config, ma: Quy): Row {
     return { ma: m, ten: x.ten, mo_ta: x.mo_ta, thu: { lenh: x.lenh, hoc: x.hoc, kiem: x.kiem }, n, thang: r.filter(y => y.u > 0).length, tb, sai_so: sd === null ? null : (2 * sd) / Math.sqrt(n), sut, giu_tb: n ? r.reduce((s, y) => s + y.g, 0) / n : null, gia_tri: giaTri(db, von, m) };
   });
   const mo = db.all("SELECT * FROM dt_lenh WHERE luat=? AND tt IN ('mo','cho') ORDER BY tt DESC, tin_at DESC", Q.chinh).map(gon), xong = db.all("SELECT * FROM dt_lenh WHERE luat=? AND tt='dong' ORDER BY dong_at DESC LIMIT 60", Q.chinh);
-  const all = db.all(ma === 'day' ? 'SELECT at, gia_tri FROM dt_gia_tri WHERE at>=? ORDER BY at' : 'SELECT at, scalp gia_tri FROM dt_gia_tri WHERE at>=? AND scalp IS NOT NULL ORDER BY at', tu ?? 0), b = Math.max(1, Math.ceil(all.length / 400));
+  const all = db.all(ma === 'day' ? 'SELECT at, gia_tri FROM dt_gia_tri WHERE at>=? ORDER BY at' : `SELECT at, ${ma} gia_tri FROM dt_gia_tri WHERE at>=? AND ${ma} IS NOT NULL ORDER BY at`, tu ?? 0), b = Math.max(1, Math.ceil(all.length / 400));
   return { ma, bat: q.bat, tu, von, cai_dat: { ...q, coin: COIN.slice(0, q.so_coin) }, chinh: bang.find(x => x.ma === Q.chinh), bang, mo, xong, duong: all.filter((_, i) => i % b === 0 || i === all.length - 1) };
 }

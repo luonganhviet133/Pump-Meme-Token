@@ -28,6 +28,7 @@ export const DEFAULTS = {
   },
   quy_day_trade: { bat: true, von_usd: 1000, rui_ro_phan_tram: 1, toi_da_lenh: 4, don_bay_toi_da: 3, so_coin: 10 },
   quy_scalping: { bat: true, von_usd: 1000, rui_ro_phan_tram: 0.5, toi_da_lenh: 4, don_bay_toi_da: 5, so_coin: 6 },
+  quy_scalping_rui_ro: { bat: true, von_usd: 1000, rui_ro_phan_tram: 3, toi_da_lenh: 4, don_bay_toi_da: 20, so_coin: 6 },
   quy_ao: { bat: true, von_usd: 1000, so_ngay: 15, muc_tieu_x: 5, so_token_muc_tieu: 10, gia_tri_muc_tieu_x: 5, phi_phan_tram: 1, truot_gia_phan_tram: 1, tu_toi_uu: true,
     chia_von: { ngay: 50, tuan: 30, thang: 20 }, nuoi: { ngay_sang_tuan: 30, ngay_sang_thang: 20, tuan_sang_thang: 30 } },
   tac_tu: { tham_dinh: true, nghien_cuu_ai: true, ngan_sach_usd_ngay: 0.3, gia_vao_usd_trieu: 0.3, gia_ra_usd_trieu: 1.2, gio_bao_cao: 8 },
@@ -127,6 +128,13 @@ export const NOTES: Record<string, string> = {
   'quy_scalping.toi_da_lenh': 'Số lệnh đang mở và đang chờ cùng lúc',
   'quy_scalping.don_bay_toi_da': 'Tổng giá trị lệnh tối đa bằng mấy lần vốn. Cắt lỗ gần nên cần cao hơn Quỹ Day Trade',
   'quy_scalping.so_coin': 'Số coin lớn được giao dịch, từ 1 đến 10, theo cùng thứ tự với Quỹ Day Trade',
+  'quy_scalping_rui_ro': 'Quỹ Scalping rủi ro: lệnh ảo nhắm lãi 5 đến 10 lần rủi ro, thua nhiều hơn thắng. Không có lệnh thật',
+  'quy_scalping_rui_ro.bat': 'Tắt thì ngừng tìm tín hiệu và ngừng theo dõi lệnh ảo đang mở',
+  'quy_scalping_rui_ro.von_usd': 'Vốn ảo lúc mở quỹ. Đổi số này không ảnh hưởng quỹ đang chạy',
+  'quy_scalping_rui_ro.rui_ro_phan_tram': 'Phần trăm vốn mất nếu một lệnh chạm cắt lỗ. Từ 5 trở lên thì khả năng mất nửa quỹ tăng rất nhanh',
+  'quy_scalping_rui_ro.toi_da_lenh': 'Số lệnh đang mở và đang chờ cùng lúc',
+  'quy_scalping_rui_ro.don_bay_toi_da': 'Tổng giá trị lệnh tối đa bằng mấy lần vốn',
+  'quy_scalping_rui_ro.so_coin': 'Số coin lớn được giao dịch, từ 1 đến 10, theo cùng thứ tự với Quỹ Day Trade',
   'quy_ao': 'Quỹ ảo: mua bán trên giấy bằng giá thật để đo bộ lọc. Không có lệnh thật',
   'quy_ao.bat': 'Tắt thì ngừng tìm, ngừng mua và ngừng theo dõi giá của quỹ ảo',
   'quy_ao.von_usd': 'Vốn ảo lúc mở quỹ. Đổi số này không ảnh hưởng quỹ đang chạy',
@@ -198,7 +206,7 @@ export function validate(input: unknown): { cfg: Config; errors: string[] } {
   for (const k of ['mau_duoi_1_gio_giay', 'mau_duoi_24_gio_giay', 'mau_duoi_7_ngay_giay', 'mau_con_lai_giay'] as const) if (cfg.theo_doi[k] < 15) errors.push(`theo_doi.${k}: tối thiểu 15 giây`);
   if (cfg.theo_doi.giu_du_lieu_tho_ngay < 1) errors.push('theo_doi.giu_du_lieu_tho_ngay: tối thiểu 1');
   if (cfg.meme_rush.chu_ky_giay < 30) errors.push('meme_rush.chu_ky_giay: tối thiểu 30 giây');
-  for (const k of ['quy_day_trade', 'quy_scalping'] as const) { const d = cfg[k]; if (d.von_usd < 50) errors.push(`${k}.von_usd: tối thiểu 50`); if (d.rui_ro_phan_tram <= 0 || d.rui_ro_phan_tram > 5) errors.push(`${k}.rui_ro_phan_tram: phải trên 0 và không quá 5`); if (!Number.isInteger(d.so_coin) || d.so_coin < 1 || d.so_coin > 10) errors.push(`${k}.so_coin: số nguyên từ 1 đến 10`); if (!Number.isInteger(d.toi_da_lenh) || d.toi_da_lenh < 1) errors.push(`${k}.toi_da_lenh: số nguyên từ 1`); if (d.don_bay_toi_da < 1 || d.don_bay_toi_da > 20) errors.push(`${k}.don_bay_toi_da: từ 1 đến 20`); }
+  for (const k of ['quy_day_trade', 'quy_scalping', 'quy_scalping_rui_ro'] as const) { const d = cfg[k]; if (d.von_usd < 50) errors.push(`${k}.von_usd: tối thiểu 50`); if (d.rui_ro_phan_tram <= 0 || d.rui_ro_phan_tram > 5) errors.push(`${k}.rui_ro_phan_tram: phải trên 0 và không quá 5`); if (!Number.isInteger(d.so_coin) || d.so_coin < 1 || d.so_coin > 10) errors.push(`${k}.so_coin: số nguyên từ 1 đến 10`); if (!Number.isInteger(d.toi_da_lenh) || d.toi_da_lenh < 1) errors.push(`${k}.toi_da_lenh: số nguyên từ 1`); if (d.don_bay_toi_da < 1 || d.don_bay_toi_da > 20) errors.push(`${k}.don_bay_toi_da: từ 1 đến 20`); }
   if (cfg.quy_ao.von_usd < 50) errors.push('quy_ao.von_usd: tối thiểu 50');
   if (cfg.quy_ao.so_ngay < 1) errors.push('quy_ao.so_ngay: tối thiểu 1');
   { const { ngay, tuan, thang } = cfg.quy_ao.chia_von, u = cfg.quy_ao.nuoi; if (Math.abs(ngay + tuan + thang - 100) > 1e-6) errors.push('quy_ao.chia_von: tổng ba ngăn phải bằng 100'); if (u.ngay_sang_tuan + u.ngay_sang_thang > 100 || u.tuan_sang_thang > 100) errors.push('quy_ao.nuoi: không chuyển quá 100% lãi'); }

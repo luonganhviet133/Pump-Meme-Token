@@ -6,7 +6,7 @@ import { DEFAULTS } from '../src/config.ts';
 import { HOUR, MIN } from '../src/util.ts';
 import { banChup } from '../src/online.ts';
 import { buoc, gop, laiPhan, tinHieu, type Lenh, type Nen } from '../src/smc.ts';
-import { chayDay, COIN, GIA, KhoNen, LUAT_DT, QUY, xemDay, type Nguon } from '../src/day-trade.ts';
+import { chayDay, COIN, GIA, KhoNen, LUAT_DT, QUY, quyBat, xemDay, type Nguon } from '../src/day-trade.ts';
 
 const T0 = Date.UTC(2026, 0, 1), P = 15 * MIN;
 /** Giá giả có xu hướng đổi chiều, cố định theo hạt giống. */
@@ -49,8 +49,17 @@ test('Quỹ Scalping: khớp bằng nến 1 phút từ phút sau, tách sổ v�
   const chay = async (nghi: (i: number) => boolean) => { const db = new DB(':memory:'), kho = new KhoNen(ng); for (let i = 9000; i < 10500; i++) if (!nghi(i)) { now = T0 + i * MIN + 9000; await chayDay(db, cfg, kho, ng, now, () => {}, ['scalp']); } return db; };
   const db = await chay(() => false), l = db.all('SELECT * FROM dt_lenh'); assert.ok(l.length > 10, `có ${l.length} lệnh`); assert.ok(l.every(x => LUAT_DT[x.luat]!.quy === 'scalp' && COIN.indexOf(x.coin) < 6 && x.rui_ro_usd <= 15));
   for (const d of l) { assert.ok(Math.abs(d.vao - d.sl) / d.vao >= 0.004); if (d.mo_at) assert.ok(d.mo_at > d.tin_at); if (d.tt === 'dong') assert.ok(d.dong_at - d.mo_at <= d.giu * HOUR + MIN); }
-  const x = xemDay(db, cfg, now).quy; assert.equal(x.day.tu, null); assert.equal(x.scalp.tu, T0 + 9000 * MIN + 9000); assert.ok(x.scalp.duong.length > 10);
+  const x = xemDay(db, cfg, now).quy; assert.equal(x.day.tu, null); assert.equal(x.lieu.tu, null); assert.equal(x.scalp.tu, T0 + 9000 * MIN + 9000); assert.ok(x.scalp.duong.length > 10);
   // Tắt máy hơn 16 giờ khi còn lệnh: kết quả phải giống hệt lúc máy chạy liên tục.
   const m = l.find(d => d.tt === 'dong' && d.mo_at)!, kho2 = new KhoNen(ng), db2 = new DB(':memory:'); now = T0 + 9000 * MIN; await chayDay(db2, cfg, kho2, ng, now, () => {}, ['scalp']); const den = Math.floor((m.tin_at - T0) / MIN); db2.run('DELETE FROM dt_lenh'); const { id, tt, mo_at, dong_at, gia_dong, ly_do_dong, lai_usd, lai_r, ...goc } = m; db2.insert('dt_lenh', { ...goc, tt: 'cho', xet_den: T0 + (den + 1) * MIN });
   now = T0 + (den + 1500) * MIN + 9000; for (let i = 0; i < 3; i++) await chayDay(db2, cfg, kho2, ng, now, () => {}, ['scalp']); const r = db2.get('SELECT * FROM dt_lenh WHERE tin_at=? AND luat=? AND coin=?', m.tin_at, m.luat, m.coin)!; assert.deepEqual([r.mo_at, r.dong_at, r.gia_dong], [mo_at, dong_at, gia_dong]);
+});
+test('Quỹ Scalping rủi ro: sổ riêng, rủi ro 3%, tắt trong cấu hình thì không chạy', async () => {
+  const cfg = structuredClone(DEFAULTS), a = Object.fromEntries(COIN.map((c, i) => [c, gia(16000, 11 + i * 7).map((b, j) => ({ ...b, t: T0 + j * MIN }))])), kho0 = new Map<string, Nen[]>(); let now = T0; const db = new DB(':memory:');
+  const day = (c: string, p: number): Nen[] => { const k = c + p; if (!kho0.has(k)) kho0.set(k, gop(a[c]!, p, 1)); return kho0.get(k)!; };
+  const ng: Nguon = { nen: async (c, p, n) => { const i = Math.floor((now - T0) / (p * MIN)) + 1; return day(c, p).slice(Math.max(0, i - n), i); }, gia: async () => Object.fromEntries(COIN.map(c => [c, a[c]![Math.floor((now - T0) / MIN) - 1]!.c])) }, kho = new KhoNen(ng);
+  assert.deepEqual(quyBat(cfg), ['day', 'scalp', 'lieu']); cfg.quy_day_trade.bat = cfg.quy_scalping.bat = false; assert.deepEqual(quyBat(cfg), ['lieu']);
+  for (let i = 9000; i < 10800; i++) { now = T0 + i * MIN + 9000; await chayDay(db, cfg, kho, ng, now, () => {}, quyBat(cfg)); }
+  const l = db.all('SELECT * FROM dt_lenh'); assert.ok(l.length > 5, `có ${l.length} lệnh`); assert.ok(l.every(x => LUAT_DT[x.luat]!.quy === 'lieu' && x.rui_ro_usd > 0)); assert.ok(l.some(x => x.rui_ro_usd > 20));
+  const x = xemDay(db, cfg, now).quy; assert.equal(x.scalp.tu, null); assert.equal(x.lieu.cai_dat.rui_ro_phan_tram, 3); assert.equal(x.lieu.bang.length, 6); assert.ok(x.lieu.duong.length > 10);
 });
