@@ -25,7 +25,7 @@ test('luật bán: chốt hai lần ở đúng mốc, thoát theo đỉnh, cắt
   const v = (): ViThe => ({ gia: 1, sl: 100, con: 100, dinh: 1, buoc: 0, mua_at: 0 }); let s = v();
   const l = xetBan(s, 6, 9e3, 1, P); assert.deepEqual(l.map(x => [x.ly_do, x.gia, Math.round(x.sl)]), [['chot_lan_1', 2, 40], ['chot_lan_2', 5, 30]]); assert.deepEqual(xetBan(s, 5, 9e3, 2, P), []);
   assert.deepEqual(xetBan(s, 3, 9e3, 3, P).map(x => [x.ly_do, x.het]), [['giam_tu_dinh', true]]); assert.equal(s.con, 0); assert.deepEqual(xetBan(s, 9, 9e3, 4, P), []);
-  s = v(); assert.deepEqual(xetBan(s, 0.5, 9e3, 1, P).map(x => [x.ly_do, x.gia]), [['cat_lo', 0.5]]); s = v(); assert.equal(xetBan(s, 1.1, 9e3, P.giu_gio * HOUR, P)[0]!.ly_do, 'het_gio'); s = v(); assert.equal(xetBan(s, 3, 500, 1, P)[0]!.ly_do, 'mat_thanh_khoan');
+  s = v(); assert.deepEqual(xetBan(s, 0.5, 9e3, 1, P).map(x => [x.ly_do, x.gia]), [['cat_lo', 0.5]]); s = v(); assert.equal(xetBan(s, 1.1, 9e3, P.giu_gio * HOUR, P)[0]!.ly_do, 'het_gio'); s = { ...v(), con: 60, dinh: 2, buoc: 1 }; assert.deepEqual(xetBan(s, 1.8, 9e3, 99 * HOUR, P), [], 'lệnh đã lên x2 được chạy tiếp'); s = v(); assert.equal(xetBan(s, 3, 500, 1, P)[0]!.ly_do, 'mat_thanh_khoan');
 });
 test('lượt tìm lưu lý do, mục tiêu, số liệu lúc tìm; mua ảo và sổ tiền khớp nhau', () => {
   const db = new DB(':memory:'), id = moLenh(db), r = db.get('SELECT * FROM tim_token')!, v = lenh(db, id);
@@ -66,7 +66,7 @@ test('tìm: bỏ token khi hai nguồn lệch giá hoặc nguồn không trả g
 test('theo dõi: chạy lại sau khi tắt vẫn tiếp tục lệnh cũ; lỗi cả nhóm không bị coi là mất token', async () => {
   const db = new DB(':memory:'), ids = [moLenh(db), moLenh(db, T0 + 1), moLenh(db, T0 + 2)]; let t = T0;
   for (let i = 0; i < 12; i++) { t += 30 * MIN; await theoDoi(db, cfg, async () => new Map(), () => t); } assert.equal(db.get('SELECT count(*) n FROM quy_vi_the WHERE dong_at IS NULL')!.n, 3);
-  for (let i = 0; i < 12; i++) { t += 30 * MIN; await theoDoi(db, cfg, async () => new Map([...gia(ids[0]!), ...gia(ids[1]!)]), () => t); }
+  for (let i = 0; i < 11; i++) { t += 30 * MIN; await theoDoi(db, cfg, async () => new Map([...gia(ids[0]!), ...gia(ids[1]!)]), () => t); }
   assert.equal(lenh(db, ids[2]!).ly_do_ban, 'mat_thanh_khoan'); assert.equal(lenh(db, ids[0]!).dong_at, null); canSo(db);
 });
 test('xetLoc và quaLoc luôn cùng kết luận', () => {

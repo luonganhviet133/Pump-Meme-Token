@@ -2,6 +2,7 @@ import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { Limiter, fetchJson } from './adapters/http.ts';
 import { DAY, HOUR, MIN, errText, fmtUsd, html, type Chain } from './util.ts';
+import { dauAi } from './dau-loai.ts';
 import { chiTieu, ngayCua } from './quy.ts';
 
 /** Các tác tử chỉ đọc dữ liệu công khai và ghi vào quỹ ảo. Không tác tử nào có ví hay quyền đặt lệnh thật. */
@@ -54,13 +55,13 @@ export async function nghienCuu(db: DB, cfg: Config, ai: Ai | null, now: () => n
     if (signal?.aborted || daTieu(db, cfg, now()) >= cfg.tac_tu.ngan_sach_usd_ngay) break;
     const s = (v: unknown) => String(v ?? '').replace(/[\p{C}]/gu, '').slice(0, 60), x = (v: number | null, d = 2) => (v == null ? null : Number(v.toFixed(d))), rr = r.rui_ro ? JSON.parse(r.rui_ro) : null;
     const noi = JSON.stringify({ ticker: s(r.symbol), ten: s(r.name), mang: r.chain, launchpad: s(r.launchpad), tuoi_phut: x(r.tuoi_phut, 0), von_hoa_usd: x(r.von_hoa, 0), thanh_khoan_usd: x(r.thanh_khoan, 0), volume_usd: x(r.volume, 0), holder: r.holder, top10_phan_tram: x(r.top10), vi_dev_phan_tram: x(r.dev_pct), mua_rong_usd: x(r.mua_rong, 0), lenh_mua_tren_ban: x(r.ty_le_mua), luu_y_hop_dong: rr?.luu_y ?? 'chưa có' });
-    try { const a = await hoiAi(ai, noi, signal); db.tx(() => { db.update('tim_token', r.id, { ai_y_kien: a.y_kien, ai_diem: a.diem, ai_ly_do: a.ly_do }); ghiViec(db, 'nghien_cuu', `${s(r.symbol)}: ${a.y_kien === 'mua' ? 'nên mua' : 'nên bỏ'}, ${a.diem} điểm. ${a.ly_do}`, now(), { vao: a.vao, ra: a.ra, phi: phiAi(cfg, a) }); }); k++; }
+    try { const a = await hoiAi(ai, noi, signal); db.tx(() => { db.update('tim_token', r.id, { ai_y_kien: a.y_kien, ai_diem: a.diem, ai_ly_do: a.ly_do }); dauAi(db, cfg, r.id, a.diem, now()); ghiViec(db, 'nghien_cuu', `${s(r.symbol)}: ${a.y_kien === 'mua' ? 'nên mua' : 'nên bỏ'}, ${a.diem} điểm. ${a.ly_do}`, now(), { vao: a.vao, ra: a.ra, phi: phiAi(cfg, a) }); }); k++; }
     catch (e) { if (signal?.aborted) break; const u = e as { vao?: number; ra?: number }; if (u.vao) { db.update('tim_token', r.id, { ai_y_kien: 'loi' }); ghiViec(db, 'nghien_cuu', errText(e), now(), { muc: 'canh_bao', vao: u.vao, ra: u.ra, phi: phiAi(cfg, u) }); } else throw e; }
   }
   return k;
 }
-/** So kết quả sau 24 giờ của nhóm AI khuyên mua và nhóm AI khuyên bỏ. */
-export const soAi = (db: DB, now: number) => db.all("SELECT ai_y_kien y, count(*) n, avg(dinh_x) dinh, avg(x_nay) nay, sum(dinh_x>=5) x5 FROM tim_token WHERE ai_y_kien IN('mua','bo') AND tim_at<=? GROUP BY ai_y_kien", now - DAY);
+/** AI thường khuyên bỏ gần hết, nên chia đôi theo điểm rồi so kết quả sau 24 giờ của hai nửa. */
+export const soAi = (db: DB, now: number) => db.all("SELECT CASE WHEN hang*2<=tong+1 THEN 'cao' ELSE 'thap' END y, count(*) n, avg(ai_diem) diem, avg(dinh_x) dinh, avg(x_nay) nay, sum(dinh_x>=5) x5 FROM (SELECT ai_diem, dinh_x, x_nay, row_number() OVER (ORDER BY ai_diem DESC, id) hang, count(*) OVER () tong FROM tim_token WHERE ai_diem IS NOT NULL AND tim_at<=?) GROUP BY 1 ORDER BY 1", now - DAY);
 
 // ---- Giám sát và báo cáo ----
 type Bao = (dedupe: string, body: string) => void;

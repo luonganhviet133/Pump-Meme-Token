@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { cacBan } from './backup.ts';
-import { donGia, hoiDex, ngayCua, theoDoi, tim } from './quy.ts';
+import { donGia, hoiDex, ngayCua, theoDoi, tim, TOI_THIEU } from './quy.ts';
+import { chonThang } from './dau-loai.ts';
 import { baoCao, cauHinhAi, donViec, ghiViec, giamSat, hoiGoPlus, nghienCuu, type HoiRuiRo } from './tac-tu.ts';
 import { dayLen } from './online.ts';
 import { DB, dbPath } from './db.ts';
@@ -131,7 +132,10 @@ export class Collector {
   }
   /** Mỗi ngày một lần theo múi giờ hiển thị; chạy ở tiến trình riêng vì phải tính lại hàng trăm bộ lọc. */
   private async dailyTune(): Promise<void> {
-    const ngay = ngayCua(clock(), this.radar.cfg.hien_thi.mui_gio); if (this.db.get('SELECT 1 FROM toi_uu WHERE ngay=?', ngay)) return;
+    const ngay = ngayCua(clock(), this.radar.cfg.hien_thi.mui_gio); const t = this.db.get('SELECT at, so_mau FROM toi_uu WHERE ngay=?', ngay);
+    const doi = chonThang(this.db, this.radar.cfg, clock()); if (doi) { log('dau_loai', doi); ghiViec(this.db, 'toi_uu', doi, clock()); }
+    // Ngày chưa đủ mẫu thì thử lại sau vài giờ thay vì bỏ cả ngày.
+    if (t && (t.so_mau >= TOI_THIEU.mau || clock() - t.at < 3 * HOUR)) return;
     const out = await new Promise<string>((ok, no) => execFile(process.execPath, ['--no-warnings', path.join(ROOT, 'src', 'cli.ts'), 'toi-uu'], { windowsHide: true, timeout: 9 * MIN }, (e, o, err) => (e ? no(new Error(`Tối ưu bộ lọc lỗi: ${err.trim().split('\n')[0] || e.message}`)) : ok(o.trim()))));
     log('toi_uu', out); ghiViec(this.db, 'toi_uu', out, clock()); this.mon.ok('toi_uu', 1, { note: out.slice(0, 300) });
   }

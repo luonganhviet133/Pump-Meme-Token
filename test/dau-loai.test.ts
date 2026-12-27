@@ -1,0 +1,44 @@
+import './env.ts';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DB, type Row } from '../src/db.ts';
+import { DEFAULTS } from '../src/config.ts';
+import { DAY, HOUR, MIN } from '../src/util.ts';
+import { BO_LOC_GOC, boLoc, ghiGia, nhanTim, tim, xemQuy } from '../src/quy.ts';
+import { bangDau, chonThang, CHIEN_LUOC, dauAi, DAU } from '../src/dau-loai.ts';
+
+const T0 = Date.UTC(2026, 11, 28), cfg = structuredClone(DEFAULTS); let so = 0;
+const tk = (db: DB) => { const a = `Dau${++so}`; return db.insert('tokens', { chain: 'solana', address: a, addr_key: a, symbol: a, stage: 'da_chuyen', created_at: T0 - 10 * MIN, first_seen_at: T0 }).id; };
+const uv = (id: number, o: Row = {}): Row => ({ token_id: id, chain: 'solana', giai_doan: 'da_chuyen', gia: 0.001, von_hoa: 30000, thanh_khoan: 15000, volume: 60000, holder: 250, top10: 20, dev_pct: 0, mua_rong: 1, ty_le_mua: 2, tuoi_phut: 10, bac: 3, ...o });
+const xet = (db: DB, id: number, o: Row = {}, at = T0) => nhanTim(db, cfg, [uv(id, o)], new Map([[id, { gia: 0.001, tk: 15000 }]]), at);
+const cac = (db: DB, id: number) => db.all('SELECT ma FROM cl_vi_the WHERE token_id=? ORDER BY ma', id).map(x => x.ma).filter(m => m !== 'ngau_nhien');
+
+test('mỗi chiến lược mua theo luật riêng, không đụng tiền quỹ chính', () => {
+  const db = new DB(':memory:'), a = tk(db), b = tk(db); xet(db, a); assert.deepEqual(cac(db, a), ['chac_chan', 'cho_x5', 'chot_nhanh', 'dang_dung', 'dong_tien', 'vao_som']);
+  const tien = db.get('SELECT tien_mat t FROM quy_dot')!.t; xet(db, b, { giai_doan: 'moi', holder: 30, ty_le_mua: 1 }); assert.deepEqual(cac(db, b), ['vao_som']); assert.equal(db.get('SELECT tien_mat t FROM quy_dot')!.t, tien);
+  xet(db, a, {}, T0 + MIN); assert.equal(cac(db, a).length, 6, 'mỗi token chỉ mua một lần');
+});
+test('token bị thẩm định chặn thì không chiến lược nào mua', () => {
+  const db = new DB(':memory:'), a = tk(db); xet(db, a, { rui_ro: { chan: ['khong_ban_duoc'], canh_bao: [] } }); assert.equal(db.get('SELECT count(*) n FROM cl_vi_the')!.n, 0);
+});
+test('token ngoài bộ lọc chính cũng được thẩm định trước khi thi đấu', async () => {
+  const db = new DB(':memory:'), a = tk(db), hoi: string[] = [], o = db.insert('observations', { token_id: a, source: 'memerush', observed_at: T0, received_at: T0, price_usd: '0.001', mcap_usd: '30000', liq_ok_usd: '15000', holders: 30, top10_pct: '90' }).id;
+  await tim(db, cfg, [o], 'solana', async () => new Map([[a, { gia: 0.001, tk: 15000 }]]), () => T0, async (_, d) => { hoi.push(d); return null; }); assert.equal(hoi.length, 1); assert.equal(db.get('SELECT dat FROM tim_token')!.dat, 0);
+});
+test('cùng một đường giá, mỗi chiến lược bán theo luật của mình và mức lãi được tính sau phí', () => {
+  const db = new DB(':memory:'), a = tk(db); xet(db, a); for (const [i, x] of [1.6, 1.0].entries()) ghiGia(db, cfg, a, 0.001 * x, 15000, T0 + (i + 1) * MIN);
+  const v = (m: string) => db.get('SELECT * FROM cl_vi_the WHERE ma=? AND token_id=?', m, a)!; assert.equal(v('chot_nhanh').ly_do_ban, 'giam_tu_dinh'); assert.ok(v('chot_nhanh').thu_ve > 40); assert.equal(v('cho_x5').dong_at, null); assert.ok(v('cho_x5').dang_co < 40);
+  const b = bangDau(db, T0 + HOUR); assert.equal(b.length, CHIEN_LUOC.length); assert.ok(b.find(x => x.ma === 'chot_nhanh')!.lai_tb > 0); assert.ok(b.find(x => x.ma === 'cho_x5')!.lai_tb < 0); assert.equal(xemQuy(db, cfg, { tab: 'dau' }, T0 + HOUR).bang.length, 8);
+  ghiGia(db, cfg, a, 0.001, 50, T0 + 3 * MIN); assert.equal(v('cho_x5').ly_do_ban, 'mat_thanh_khoan');
+});
+test('AI chọn: chỉ mua khi điểm cao hơn trung vị của ít nhất 10 lần chấm trước', () => {
+  const db = new DB(':memory:'), a = tk(db); xet(db, a); const id = db.get('SELECT id FROM tim_token WHERE token_id=?', a)!.id; assert.equal(dauAi(db, cfg, id, 90, T0 + MIN), false);
+  for (let i = 0; i < 10; i++) { const t = tk(db); xet(db, t); db.run('UPDATE tim_token SET ai_diem=? WHERE token_id=?', 20 + i, t); } assert.equal(dauAi(db, cfg, id, 25, T0 + MIN), false); assert.equal(dauAi(db, cfg, id, 40, T0 + MIN), true); assert.equal(cac(db, a).includes('ai_chon'), true);
+});
+test('quỹ chính chỉ đổi khi có đủ lệnh, có lãi và thắng rõ; mốc ngẫu nhiên không bao giờ được chọn', () => {
+  const db = new DB(':memory:'), b0 = boLoc(db, T0).id, nay = T0 + DAY; let t = 0;
+  const them = (ma: string, n: number, ve: (i: number) => number) => { for (let i = 0; i < n; i++) db.insert('cl_vi_the', { ma, token_id: ++t, tim_id: 1, tham_so: '{}', mua_at: T0 + i, gia_mua: 1, so_luong: 1, con_lai: 0, dinh_x: 1, buoc: 0, thu_ve: ve(i), dang_co: 0, dong_at: T0 + HOUR }); };
+  them('dang_dung', DAU.lenh, i => 30 + i % 5); them('ngau_nhien', 60, () => 90); them('cho_x5', DAU.lenh - 1, () => 80); them('vao_som', 60, i => 35 + i % 3); assert.equal(chonThang(db, cfg, nay), null);
+  them('chot_nhanh', 50, i => 48 + i % 7); const tat = structuredClone(cfg); tat.quy_ao.tu_toi_uu = false; assert.equal(chonThang(db, tat, nay), null);
+  assert.match(chonThang(db, cfg, nay)!, /chot_nhanh/); const b = boLoc(db, nay); assert.notEqual(b.id, b0); assert.equal(b.P.chot1_x, 1.5); assert.equal(b.P.co_lenh, BO_LOC_GOC.co_lenh); assert.equal(chonThang(db, cfg, nay + MIN), null, 'bộ mới phải đấu lại từ đầu');
+});

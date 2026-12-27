@@ -12,8 +12,8 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.5.0';
-const V1 = '1.0.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
+export const BAN = '1.6.0';
+const V1 = '1.0.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
 
@@ -139,7 +139,10 @@ export const THONG_SO: ThongSo[] = [
     ['tim_token.rui_ro', 'Thẩm định hợp đồng', 'Dấu hiệu bị chặn và điều cần lưu ý: không bán được, đóng băng ví, in thêm token, thuế cao.', 'Có dấu hiệu bị chặn thì quỹ không mua. Trống nghĩa là nguồn chưa có dữ liệu.', 'GoPlus', 'Quỹ ảo', B14],
     ['tim_token.ai_y_kien tim_token.ai_diem tim_token.ai_ly_do', 'Ý kiến AI', 'AI khuyên mua hay bỏ, điểm 0 đến 100 và lý do, ghi trước khi biết kết quả.', 'So hai nhóm sau 24 giờ ở tab Tác tử. AI chưa quyết định lệnh.', 'Dịch vụ AI', 'Quỹ ảo', B14],
     ['tac_tu.ma tac_tu.at tac_tu.viec tac_tu.muc tac_tu.token_vao tac_tu.token_ra tac_tu.chi_phi', 'Nhật ký tác tử', 'Tác tử nào làm gì, lúc nào, dùng bao nhiêu token AI và tốn bao nhiêu USD.', 'Kiểm lại từng quyết định và chi phí.', TINH, 'Quỹ ảo', B14],
-    ['tac_tu.id tim_token.id tim_token.token_id gia_theo_doi.token_id tim_gia.token_id quy_dot.id quy_vi_the.id quy_vi_the.dot_id quy_vi_the.tim_id quy_vi_the.token_id quy_vi_the.bo_loc_id quy_khop.id quy_khop.vi_the_id quy_gia_tri.dot_id bo_loc.id', 'Mã nối của quỹ ảo', 'Số nội bộ nối lượt tìm, lệnh, đợt và bộ lọc.', 'Dùng khi tự truy vấn cơ sở dữ liệu.', TINH, 'Dữ liệu lưu', B13],
+    ['cl_vi_the.ma cl_vi_the.tham_so', 'Chiến lược thi đấu', 'Lệnh ảo này thuộc chiến lược nào và dùng ngưỡng nào.', 'Xem bảng ở Quỹ ảo, tab Đấu chiến lược.', TINH, 'Quỹ ảo', BAN],
+    ['cl_vi_the.mua_at cl_vi_the.gia_mua cl_vi_the.so_luong cl_vi_the.con_lai cl_vi_the.buoc cl_vi_the.dong_at cl_vi_the.ly_do_ban', 'Lệnh thi đấu', 'Lúc mua, giá mua sau phí, lượng còn giữ, mốc đã chốt, lúc bán và lý do.', 'Luật khớp lệnh giống quỹ chính nên so được với nhau.', TINH, 'Quỹ ảo', BAN],
+    ['cl_vi_the.thu_ve cl_vi_the.dang_co cl_vi_the.dinh_x', 'Kết quả thi đấu', 'Tiền đã thu, tiền thu được nếu bán ngay và đỉnh x.', 'Lãi mỗi lệnh = (đã thu + đang có) / 40 trừ 1. Chỉ tin khi có từ 30 lệnh và cột So với mua bừa báo khác biệt.', TINH, 'Quỹ ảo', BAN],
+    ['cl_vi_the.id cl_vi_the.token_id cl_vi_the.tim_id tac_tu.id tim_token.id tim_token.token_id gia_theo_doi.token_id tim_gia.token_id quy_dot.id quy_vi_the.id quy_vi_the.dot_id quy_vi_the.tim_id quy_vi_the.token_id quy_vi_the.bo_loc_id quy_khop.id quy_khop.vi_the_id quy_gia_tri.dot_id bo_loc.id', 'Mã nối của quỹ ảo', 'Số nội bộ nối lượt tìm, lệnh, đợt và bộ lọc.', 'Dùng khi tự truy vấn cơ sở dữ liệu.', TINH, 'Dữ liệu lưu', B13],
   ]),
   ...n('Kỹ thuật', [
     ['tokens.id pools.id pools.token_id pool_ref_log.id pool_ref_log.token_id sightings.id sightings.token_id sightings.pool_id chain_events.id chain_events.token_id chain_events.pool_id observations.id observations.token_id observations.pool_id observations.event_id strategies.id config_versions.id calls.id calls.token_id calls.pool_id calls.obs_id call_state.call_id call_windows.call_id milestones.id milestones.call_id milestones.obs_id call_flags.id call_flags.call_id call_flags.obs_id call_flags.event_id outbox.id outbox.call_id source_gaps.id topics.id topics.topic_id candles.pool_id scores.token_id scores.pool_id watchlist.token_id smoke.id', 'Mã liên kết', 'Số thứ tự nội bộ nối các bảng với nhau.', 'Chỉ cần khi ghép các tệp CSV.', TINH, 'CSV'],
@@ -188,6 +191,9 @@ export const NHAN: { nhom: string; ma: string; muc: Nhan[] }[] = [
   { nhom: 'Các tác tử', ma: 'tac_tu', muc: [
     ['san_token', 'Săn token', 'Đọc danh sách token mới liên tục và chấm theo bộ lọc.'], ['rui_ro', 'Thẩm định rủi ro', 'Kiểm hợp đồng trước khi mua ảo và chặn token nguy hiểm.'], ['nghien_cuu', 'Nghiên cứu AI', 'Cho ý kiến mua hoặc bỏ với token đạt bộ lọc. Cần khóa AI.'],
     ['giao_dich', 'Giao dịch ảo', 'Mua, chốt lời, cắt lỗ trên giấy.'], ['giam_sat', 'Giám sát', 'Báo khi hết token mới, giá cũ, nguồn lỗi hoặc quỹ lỗ hơn 40%.'], ['toi_uu', 'Tối ưu bộ lọc', 'Mỗi ngày thử bộ lọc khác và đổi khi có bộ thắng rõ.'], ['bao_cao', 'Báo cáo', 'Mỗi ngày so quỹ với chỉ tiêu và ghi kịp hay chậm.'] ] },
+  { nhom: 'Chiến lược thi đấu', ma: 'chien_luoc', muc: [
+    ['dang_dung', 'Đang dùng', 'Bộ lọc hiện tại của quỹ chính.'], ['chot_nhanh', 'Chốt nhanh', 'Lấy lãi sớm ở x1.5 và cắt lỗ sớm.'], ['cho_x5', 'Chờ x5', 'Không chốt trước x5, chịu giảm sâu hơn.'], ['vao_som', 'Vào sớm', 'Token dưới 15 phút tuổi, kể cả chưa chuyển DEX.'], ['chac_chan', 'Chắc chắn', 'Nhiều holder, thanh khoản cao, ít tập trung.'],
+    ['dong_tien', 'Theo dòng tiền', 'Lệnh mua nhiều hơn hẳn lệnh bán.'], ['ai_chon', 'AI chọn', 'Điểm AI cao hơn trung vị các lần chấm trước.'], ['ngau_nhien', 'Ngẫu nhiên', 'Mua bừa để làm mốc. Chiến lược không hơn mốc này thì chưa có giá trị.'] ] },
   { nhom: 'Trạng thái tác tử', ma: 'trang_thai_tac_tu', muc: [
     ['chay', 'Đang làm', 'Hoạt động bình thường.'], ['tat', 'Đã tắt', 'Tắt trong Cấu hình.'], ['loi', 'Đang lỗi', 'Nguồn của tác tử lỗi; tự thử lại.'], ['cho_khoa', 'Chờ khóa AI', 'Thêm khóa ở Quản trị, tab Thiết lập.'], ['het_ngan_sach', 'Hết ngân sách hôm nay', 'Đã tới trần tac_tu.ngan_sach_usd_ngay; ngày mai chạy tiếp.'] ] },
   { nhom: 'Trạng thái nguồn', ma: 'nguon', muc: [
@@ -210,7 +216,7 @@ export const TINH_NANG: TinhNang[] = [
   t('trang', 'cau-hinh', 'Cấu hình', 'Đổi ngưỡng, bật tắt nguồn và nhóm tin.', 'Sửa rồi bấm Lưu cấu hình. Ứng dụng tự nạp lại sau vài giây.'),
   t('trang', 'quy', 'Quỹ ảo', 'Token bộ lọc tìm được, lệnh mua bán ảo, giá trị quỹ so với mục tiêu và nhật ký tối ưu bộ lọc.', 'Mở Tổng quan mỗi ngày. Tab Lượt tìm, mục x5 bị bỏ lỡ, cho biết bộ lọc đang sai ở đâu.', B13),
   t('trang', 'quan-tri', 'Quản trị', 'Việc cần thiết lập, từ điển thông số, hướng dẫn và nhật ký nâng cấp.', 'Mở tab Thiết lập để xem việc còn thiếu; mở Nâng cấp sau mỗi lần cập nhật.', B11),
-  t('trang', 'dieu-khien', 'Điều khiển', 'Khởi động lại, tạm dừng, tắt, cập nhật website và xem nhật ký bằng nút bấm.', 'Khi thấy thông báo Có mã mới, bấm Khởi động lại.', BAN),
+  t('trang', 'dieu-khien', 'Điều khiển', 'Khởi động lại, tạm dừng, tắt, cập nhật website và xem nhật ký bằng nút bấm.', 'Khi thấy thông báo Có mã mới, bấm Khởi động lại.', B15),
   t('trang', 'token', 'Trang token', 'Toàn bộ thông tin của một token: đồ thị, call, mốc, cờ, pool, sự kiện, ví tạo.', 'Mở từ danh sách, hoặc dán địa chỉ vào ô tìm kiếm.'),
   t('nen', 'pumpfun:create', 'Pump.fun: tạo token', 'Nghe trực tiếp token vừa tạo.', 'Bật tắt ở Cấu hình, nguon.pumpfun.'),
   t('nen', 'pumpfun:migrate', 'Pump.fun: chuyển sang PumpSwap', 'Nghe trực tiếp token chuyển DEX.', 'Đi cùng nguon.pumpfun.'),
@@ -234,6 +240,7 @@ export const TINH_NANG: TinhNang[] = [
   t('nen', 'nghien_cuu', 'Nghiên cứu AI', 'Gửi số liệu công khai của token cho dịch vụ AI và ghi ý kiến.', 'Có trần chi phí mỗi ngày. Không gửi thông tin cá nhân hay khóa khác.', B14),
   t('nen', 'giam_sat', 'Giám sát và báo cáo', 'Kiểm quỹ mỗi phút, báo cáo mỗi ngày.', 'Tin gửi qua Telegram nếu đã kết nối.', B14),
   t('nen', 'online', 'Website online', 'Gửi bản chụp quỹ ảo lên Vercel mỗi 2 phút để xem từ xa.', 'Máy tắt thì website giữ số liệu cũ và báo bộ thu thập không chạy.', B14),
+  t('nen', 'dau_loai', 'Đấu chiến lược', 'Chạy song song tám cách mua bán ảo và chọn cách thắng cho quỹ chính.', 'Quỹ ảo, tab Đấu chiến lược. Tắt tự đổi ở quy_ao.tu_toi_uu.', BAN),
   t('nen', 'don_dep', 'Dọn dữ liệu', 'Xóa mẫu cũ của token không có call và không được theo dõi.', 'Số ngày giữ ở theo_doi.giu_du_lieu_tho_ngay. Dữ liệu của call được giữ.'),
   t('lenh', 'start', 'npm start', 'Chạy web và bộ thu thập.', 'Bình thường không cần: bấm đúp biểu tượng Meme Radar rồi dùng trang Điều khiển.'),
   t('lenh', 'demo', 'npm run demo', 'Xem dữ liệu mẫu, không gọi mạng.', 'Dừng bản đang chạy trước.'),
@@ -276,7 +283,14 @@ export const CACH_DOC: [string, string][] = [
 
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
-  { ban: BAN, ngay: '2026-12-28', dau: '417981ec21d3', muc: [
+  { ban: BAN, ngay: '2026-12-28', dau: 'd3ef2dd188fb', muc: [
+    'Đấu chiến lược: tám cách mua bán chạy song song trên token thật, có mốc mua ngẫu nhiên để biết cách nào thật sự hơn may rủi.',
+    'Quỹ chính tự đổi sang chiến lược thắng khi có đủ lệnh và khác biệt rõ.',
+    'Mọi token được xét đều qua thẩm định hợp đồng, không chỉ token đạt bộ lọc.',
+    'Lệnh không tăng được bán sau 12 giờ thay vì 48 giờ để vốn không bị kẹt; lệnh đã lên x2 thì được giữ tiếp.',
+    'Chấm AI theo điểm cao hay thấp, vì AI khuyên bỏ gần hết.',
+    'Mã nguồn nằm trên GitHub; website tự cập nhật sau mỗi lần đẩy mã.' ] },
+  { ban: B15, ngay: '2026-12-28', dau: '417981ec21d3', muc: [
     'Trang Điều khiển: khởi động lại và nạp mã mới, tạm dừng, tắt ứng dụng, cập nhật website, xem nhật ký bằng nút bấm.',
     'Ứng dụng báo khi có mã mới và thử mã trước khi khởi động lại.',
     'Mở bằng biểu tượng Meme Radar, không còn cửa sổ lệnh.' ] },
@@ -304,7 +318,7 @@ export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }
     'Mỗi thông số hiện giá trị thật gần nhất và tỷ lệ mẫu có dữ liệu.',
     'Thêm tệp khoi-dong.cmd để mở ứng dụng bằng cách bấm đúp.',
     'Bài kiểm tra tự động báo lỗi khi có thông số hoặc tính năng mới mà chưa có giải thích.' ] },
-  { ban: V1, ngay: '2026-12-27', dau: '', muc: ['Bản đầu tiên: thu thập Solana, BSC và Base; call với mốc x giá, x vốn hóa; xếp hạng, nghiên cứu, Telegram, CSV, sao lưu.'] },
+  { ban: V1, ngay: '2026-12-27', dau: 'd3ef2dd188fb', muc: ['Bản đầu tiên: thu thập Solana, BSC và Base; call với mốc x giá, x vốn hóa; xếp hạng, nghiên cứu, Telegram, CSV, sao lưu.'] },
 ];
 
 const leaves = (o: Row, p = ''): string[] => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? leaves(v, `${p}${k}.`) : [p + k]));

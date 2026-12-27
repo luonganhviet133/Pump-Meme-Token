@@ -1,6 +1,7 @@
 import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { credibleLiquidity, fetchTokens } from './adapters/dex.ts';
+import { bangDau, dauGia, dauMua } from './dau-loai.ts';
 import { ghiViec, type HoiRuiRo } from './tac-tu.ts';
 import { DAY, HOUR, MIN, normAddr, type Chain } from './util.ts';
 
@@ -12,12 +13,12 @@ export type ThamSo = {
 /** Điểm khởi đầu, chọn từ khoảng hai giờ dữ liệu đầu tiên. Bước tối ưu mỗi ngày thay dần các số này. */
 export const BO_LOC_GOC: ThamSo = {
   chi_da_chuyen: true, liq_min: 8000, liq_max: 40000, mc_min: 10000, mc_max: 100000, holder_min: 20, top10_max: 50, dev_max: 2, tuoi_max: 1440, mua_ban_min: 0, vol_liq_min: 0,
-  cat_lo: 0.55, chot1_x: 2, chot1_pt: 0.4, chot2_x: 5, chot2_pt: 0.3, giam_dinh: 0.45, giu_gio: 48, co_lenh: 0.04, toi_da_vi_the: 25, moi_gio: 6,
+  cat_lo: 0.55, chot1_x: 2, chot1_pt: 0.4, chot2_x: 5, chot2_pt: 0.3, giam_dinh: 0.45, giu_gio: 12, co_lenh: 0.04, toi_da_vi_the: 25, moi_gio: 6,
 };
 /** Các giá trị được thử khi tối ưu. Cỡ lệnh, số vị thế và số lệnh mỗi giờ giữ cố định để không tăng rủi ro một cách âm thầm. */
 const LUOI: Partial<Record<keyof ThamSo, (number | boolean)[]>> = {
   chi_da_chuyen: [true, false], liq_min: [5000, 8000, 12000, 20000], liq_max: [20000, 40000, 100000, 1e9], mc_min: [5000, 10000, 15000, 25000], mc_max: [40000, 100000, 300000, 3e6], holder_min: [20, 50, 100, 200, 400], top10_max: [20, 25, 30, 40, 50], dev_max: [0.1, 2, 5, 100],
-  tuoi_max: [5, 15, 60, 240, 1440], mua_ban_min: [0, 1, 1.2, 1.5, 2], vol_liq_min: [0, 1, 3, 10], cat_lo: [0.4, 0.5, 0.55, 0.65, 0.75], chot1_x: [1.5, 2, 3], chot1_pt: [0.2, 0.4, 0.6], chot2_x: [4, 5, 8], chot2_pt: [0.2, 0.3], giam_dinh: [0.3, 0.45, 0.6], giu_gio: [2, 6, 24, 48, 120],
+  tuoi_max: [5, 15, 60, 240, 1440], mua_ban_min: [0, 1, 1.2, 1.5, 2], vol_liq_min: [0, 1, 3, 10], cat_lo: [0.4, 0.5, 0.55, 0.65, 0.75], chot1_x: [1.5, 2, 3], chot1_pt: [0.2, 0.4, 0.6], chot2_x: [4, 5, 8], chot2_pt: [0.2, 0.3], giam_dinh: [0.3, 0.45, 0.6], giu_gio: [2, 6, 12, 24, 48],
 };
 export const RONG = { liq: 5000, mc: 5000, mc_max: 3e6, holder: 20, tuoi: 1440 }, BAC = [5000, 8000, 12000, 20000, 40000];
 const THEO_DOI = 7 * DAY, n = (v: unknown) => (v == null ? null : Number(v));
@@ -42,7 +43,8 @@ export function xetBan(v: ViThe, gia: number, tk: number, at: number, P: ThamSo)
   if (v.buoc === 1 && x >= P.chot2_x) { v.buoc = 2; ban(v.sl * P.chot2_pt, v.gia * P.chot2_x, 'chot_lan_2'); }
   if (v.buoc < 1 && x <= P.cat_lo) ban(v.con, gia, 'cat_lo');
   else if (v.buoc >= 1 && x <= v.dinh * (1 - P.giam_dinh)) ban(v.con, gia, 'giam_tu_dinh');
-  else if (at - v.mua_at >= P.giu_gio * HOUR) ban(v.con, gia, 'het_gio');
+  // Chỉ bỏ lệnh ì ạch. Lệnh đã qua mốc chốt đầu thì để chạy tiếp theo luật giảm từ đỉnh.
+  else if (v.buoc < 1 && at - v.mua_at >= P.giu_gio * HOUR) ban(v.con, gia, 'het_gio');
   return out;
 }
 
@@ -125,8 +127,9 @@ export async function tim(db: DB, cfg: Config, obsIds: number[], chain: Chain, h
   const all = ungVien(db, obsIds).sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)), kq = { tim: 0, mua: 0, bo: 0 }; let uv = all.slice(0, 60);
   if (xetRuiRo && cfg.tac_tu.tham_dinh) {
     // Thẩm định trước rồi mới lấy giá, để giá mua không bị cũ. Mỗi lượt tối đa 8 token; phần còn lại chờ lượt sau.
-    const P = boLoc(db, now()).P, qua = uv.filter(u => quaLoc(u, P)), cho = new Set(qua.slice(8)); uv = uv.filter(u => !cho.has(u));
-    for (const u of qua.slice(0, 8)) u.rui_ro = await xetRuiRo(chain, db.get('SELECT address a FROM tokens WHERE id=?', u.token_id)!.a);
+    const P = boLoc(db, now()).P, qua = uv.map(u => [+quaLoc(u, P), u] as const).sort((a, b) => b[0] - a[0]).map(x => x[1]); uv = qua.slice(0, 8);
+    // Token ngoài bộ lọc cũng được thẩm định vì các chiến lược khác có thể mua, và token không bán được sẽ cho kết quả đẹp giả.
+    for (const u of uv) u.rui_ro = await xetRuiRo(chain, db.get('SELECT address a FROM tokens WHERE id=?', u.token_id)!.a);
   }
   kq.bo = all.length - uv.length; if (!uv.length) return kq;
   const g = await hoi(chain, uv.map(u => u.token_id)); return { ...kq, ...nhanTim(db, cfg, uv, g, now()) };
@@ -141,6 +144,7 @@ export function nhanTim(db: DB, cfg: Config, uv: Row[], g: Gia, at: number): { t
       const x = xetLoc(r, b.P), id = db.insert('tim_token', { ...r, bo_loc_id: b.id, tim_at: at, dat: +x.dat, ly_do: JSON.stringify(x.ly_do), muc_tieu_x: cfg.quy_ao.muc_tieu_x, quyet_dinh: 'bo_loc_loai', x_nay: 1, dinh_x: 1, dinh_at: at, day_x: 1, mau: 1, cuoi_at: at }).id; kq.tim++;
       db.run('INSERT INTO gia_theo_doi(token_id,tu_at,den_at,cuoi_at,gia,thanh_khoan,luu_at,luu_gia) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(token_id) DO UPDATE SET den_at=excluded.den_at, cuoi_at=excluded.cuoi_at, gia=excluded.gia, thanh_khoan=excluded.thanh_khoan, luu_at=excluded.luu_at, luu_gia=excluded.luu_gia, thieu=0, cho_gia=NULL', r.token_id, at, at + THEO_DOI, at, r.gia, r.thanh_khoan, at, r.gia);
       db.insert('tim_gia', { token_id: r.token_id, at, gia: r.gia, thanh_khoan: r.thanh_khoan }, 'OR IGNORE');
+      if (!rui_ro?.chan.length) dauMua(db, cfg, r, id, at);
       if (x.dat) { const m = rui_ro?.chan.length ? 'rui_ro' : mua(db, cfg, dot, b, id, r, at); if (m === 'rui_ro') ghiViec(db, 'rui_ro', `Chặn ${tenToken(db, r.token_id)}: ${rui_ro.chan.join(', ')}`, at); db.update('tim_token', id, { quyet_dinh: m }); if (m === 'mua') kq.mua++; }
     }
   });
@@ -182,7 +186,7 @@ export function ghiGia(db: DB, cfg: Config, tokenId: number, gia: number, tk0: n
       const { tham_so, ...h } = v, s: ViThe = { gia: v.gia_mua, sl: v.so_luong, con: v.con_lai, dinh: v.dinh_x, buoc: v.buoc, mua_at: v.mua_at }, ls = xetBan(s, gia, tk, at, { ...BO_LOC_GOC, ...JSON.parse(tham_so) }), x = gia / v.gia_mua;
       db.update('quy_vi_the', v.id, { buoc: s.buoc, ...(s.dinh > v.dinh_x && { dinh_x: s.dinh, dinh_at: at }), ...(x >= v.muc_tieu_x && v.dat_at == null && { dat_at: at }) }); for (const l of ls) ghiBan(db, cfg, h, l, tk, at);
     }
-    return true;
+    dauGia(db, cfg, tokenId, gia, tk, at); return true;
   });
 }
 /** Nguồn trả lời nhưng không còn cặp nào của token. Kéo dài trên 2 giờ thì coi như mất trắng. */
@@ -284,6 +288,8 @@ export function xemQuy(db: DB, cfg: Config, q: { tab?: string | null; loc?: stri
     out.cac_bo = db.all('SELECT b.*, (SELECT count(*) FROM quy_vi_the v WHERE v.bo_loc_id=b.id) so_mua, (SELECT count(*) FROM quy_vi_the v WHERE v.bo_loc_id=b.id AND v.dat_at IS NOT NULL) so_dat, (SELECT sum(lai) FROM quy_vi_the v WHERE v.bo_loc_id=b.id) lai FROM bo_loc b ORDER BY id DESC').map(b => ({ ...b, tham_so: { ...BO_LOC_GOC, ...JSON.parse(b.tham_so) } }));
     out.toi_uu = db.all('SELECT * FROM toi_uu ORDER BY at DESC LIMIT 60').map(x => ({ ...x, chi_tiet: JSON.parse(x.chi_tiet) }));
     out.san_sang = { co: db.get('SELECT count(*) n FROM tim_token WHERE tim_at<=? AND tim_at>?', now - DAY, now - 14 * DAY)!.n, can: TOI_THIEU.mau };
+  } else if (q.tab === 'dau') {
+    out.bang = bangDau(db, now); out.tu = db.get('SELECT min(mua_at) a FROM cl_vi_the')!.a;
   } else if (q.tab !== 'tac-tu') {
     const p = phiCua(cfg); out.dang_giu = db.all(`SELECT v.*, ${tk}, g.gia gia_nay, g.thanh_khoan tk_nay, g.cuoi_at FROM quy_vi_the v JOIN tokens t ON t.id=v.token_id LEFT JOIN gia_theo_doi g ON g.token_id=v.token_id WHERE v.dot_id=? AND v.dong_at IS NULL ORDER BY v.id DESC`, d.id).map(v => { const b = khopBan(v.con_lai, v.gia_nay ?? v.gia_mua, v.tk_nay ?? 0, p).usd; return { ...v, dang_co: b, lai_tam: v.thu_ve + b - v.von, x_nay: v.gia_nay == null ? null : v.gia_nay / v.gia_mua }; });
     out.duong = db.all('SELECT at, gia_tri, tien_mat, vi_the FROM quy_gia_tri WHERE dot_id=? ORDER BY at', d.id);

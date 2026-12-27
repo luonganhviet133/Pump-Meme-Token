@@ -136,6 +136,8 @@ Tab Tác tử trong trang Quỹ ảo cho thấy bảy tác tử, nhật ký, chi
 
 - Thẩm định rủi ro dùng GoPlus, miễn phí, không cần khóa. Khi nguồn này lỗi, quỹ vẫn mua ảo và lượt tìm ghi là chưa có kết quả thẩm định.
 - Nghiên cứu AI cần khóa kiểu OpenAI, thêm ở Quản trị, tab Thiết lập. Trần chi phí mỗi ngày là `tac_tu.ngan_sach_usd_ngay`. AI chỉ cho ý kiến, chưa quyết định lệnh.
+- Cập nhật mã: đẩy lên GitHub (`main`), Vercel tự dựng website. Ứng dụng trên máy nạp mã mới bằng nút **Khởi động lại** ở trang Điều khiển.
+- Đấu chiến lược: tám cách mua bán ảo chạy song song, xem ở Quỹ ảo. Kết quả chỉ đáng tin khi có từ 30 lệnh mỗi cách.
 - Website: chạy `npm run len-online`, tự đăng nhập Vercel và tự đồng ý điều khoản. Lệnh này tạo khóa trong `.env`, đưa trang lên và lưu địa chỉ. Sau đó chạy lại `npm start`.
 
 Việc tìm token và mua bán ảo chạy trên máy này. Website chỉ hiển thị bản chụp được gửi mỗi 2 phút, nên máy tắt thì số liệu đứng yên.

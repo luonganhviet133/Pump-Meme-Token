@@ -117,7 +117,12 @@ ALTER TABLE tim_token ADD COLUMN ai_y_kien TEXT;
 ALTER TABLE tim_token ADD COLUMN ai_diem REAL;
 ALTER TABLE tim_token ADD COLUMN ai_ly_do TEXT;
 CREATE TABLE tac_tu(id INTEGER PRIMARY KEY, ma TEXT NOT NULL, at INTEGER NOT NULL, viec TEXT NOT NULL, muc TEXT NOT NULL, token_vao INTEGER NOT NULL, token_ra INTEGER NOT NULL, chi_phi REAL NOT NULL);
-CREATE INDEX tac_tu_ma ON tac_tu(ma, at);`];
+CREATE INDEX tac_tu_ma ON tac_tu(ma, at);`, `
+CREATE TABLE cl_vi_the(id INTEGER PRIMARY KEY, ma TEXT NOT NULL, token_id INTEGER NOT NULL, tim_id INTEGER NOT NULL, tham_so TEXT NOT NULL, mua_at INTEGER NOT NULL, gia_mua REAL NOT NULL, so_luong REAL NOT NULL, con_lai REAL NOT NULL, dinh_x REAL NOT NULL, buoc INTEGER NOT NULL, thu_ve REAL NOT NULL, dang_co REAL NOT NULL, dong_at INTEGER, ly_do_ban TEXT, UNIQUE(ma, token_id));
+CREATE INDEX cl_mo ON cl_vi_the(token_id) WHERE dong_at IS NULL;
+CREATE INDEX cl_ma ON cl_vi_the(ma, mua_at);
+INSERT INTO bo_loc(tu_at, tham_so, tu_id, ly_do) SELECT unixepoch()*1000, json_set(tham_so, '$.giu_gio', 12), id, 'Bản 1.6.0: bán lệnh không tăng sau 12 giờ để vốn không bị kẹt' FROM bo_loc WHERE den_at IS NULL AND json_extract(tham_so, '$.giu_gio')=48;
+UPDATE bo_loc SET den_at=unixepoch()*1000 WHERE den_at IS NULL AND json_extract(tham_so, '$.giu_gio')=48;`];
 
 export class DB {
   sql: DatabaseSync;
