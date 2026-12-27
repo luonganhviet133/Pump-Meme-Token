@@ -5,8 +5,9 @@ export type Nen = { t: number; o: number; h: number; l: number; c: number };
  *  vung: vùng đặt lệnh chờ. rr: chốt lời gấp mấy lần rủi ro. nua: chỉ mua ở nửa dưới, bán ở nửa trên của nhịp. phien: chỉ vào trong phiên London và New York. cho: lệnh chờ sống mấy nến. giu: giữ tối đa mấy giờ. toi_thieu: khoảng cắt lỗ nhỏ nhất theo phần giá, vì cắt lỗ quá sát thì phí ăn hết lãi.
  *  trong_ngay: hủy lệnh chờ và đóng lệnh đang mở lúc nửa đêm giờ Việt Nam. dung_lai: ngày đã lãi từ mấy R thì không vào lệnh mới.
  *  keo: tới mốc chốt lời thì không đóng mà khóa lãi, mức khóa cách giá tốt nhất bấy nhiêu R và chỉ dời theo chiều có lãi.
- *  keo_tu: bắt đầu khóa từ mấy R, bỏ trống là từ mốc chốt lời. */
-export type LuatSmc = { khung: number; huong: number; n: number; quet: number; vung: 'ob' | 'fvg' | 'ob_fvg'; rr: number; nua: boolean; phien: boolean; cho: number; giu: number; toi_thieu?: number; trong_ngay?: boolean; dung_lai?: number; keo?: number; keo_tu?: number };
+ *  keo_tu: bắt đầu khóa từ mấy R, bỏ trống là từ mốc chốt lời. keo_phan: thay cho keo, trả lại tối đa bấy nhiêu phần của mức lãi tốt nhất, nên lệnh chạy càng xa càng được thở.
+ *  tran: trần lỗ bằng mấy lần khoảng cắt lỗ của cấu trúc. dao: [phút, n], lệnh chưa khóa lãi mà cấu trúc nến này phá ngược chiều thì đóng ngay, không chờ tới trần. */
+export type LuatSmc = { khung: number; huong: number; n: number; quet: number; vung: 'ob' | 'fvg' | 'ob_fvg'; rr: number; nua: boolean; phien: boolean; cho: number; giu: number; toi_thieu?: number; trong_ngay?: boolean; dung_lai?: number; keo?: number; keo_tu?: number; keo_phan?: number; tran?: number; dao?: [number, number] };
 export type TinSmc = { i: number; t: number; chieu: 1 | -1; vao: number; sl: number; tp: number; kieu: 'BOS' | 'CHoCH'; quet: boolean; ly_do: string };
 export type Gia = { maker: number; taker: number; truot: number; funding: number };
 
@@ -58,15 +59,15 @@ export type Lenh = { tt: 'cho' | 'mo' | 'dong' | 'huy'; chieu: number; vao: numb
 /** Ngày theo giờ Việt Nam. */
 export const ngayVn = (t: number): number => Math.floor((t + 252e5) / 864e5);
 /** Đưa một nến nhỏ vừa đóng qua một lệnh. Nến chạm cả hai đầu thì tính là lỗ; nến vừa khớp không được tính chốt lời. */
-export function buoc(l: Lenh, b: Nen, phut: number, trongNgay = false, keo = 0, keoTu = 0): void {
-  const het = b.t + phut * 6e4, c = l.chieu, hetNgay = trongNgay && ngayVn(het) > ngayVn(b.t); let vuaKhop = false; if (l.tt === 'dong' || l.tt === 'huy') return;
+export function buoc(l: Lenh, b: Nen, phut: number, L: Pick<LuatSmc, 'trong_ngay' | 'keo' | 'keo_tu' | 'keo_phan'> = {}, nguoc = false): void {
+  const het = b.t + phut * 6e4, c = l.chieu, hetNgay = !!L.trong_ngay && ngayVn(het) > ngayVn(b.t); let vuaKhop = false; if (l.tt === 'dong' || l.tt === 'huy') return;
   // Phải đi xuyên qua giá chờ mới tính là khớp, vì chạm đúng giá thì chưa chắc tới lượt.
   if (l.tt === 'cho') { if (c > 0 ? b.l < l.vao : b.h > l.vao) { l.tt = 'mo'; l.mo_at = b.t; vuaKhop = true; } else { if ((c > 0 ? b.h >= l.tp : b.l <= l.tp) || het >= l.het_cho || hetNgay) { l.tt = 'huy'; l.dong_at = het; l.ly_do_dong = het >= l.het_cho || hetNgay ? 'het_cho' : 'lo_nhip'; } return; } }
   const dong = (g: number, y: string): void => { l.tt = 'dong'; l.dong_at = het; l.gia_dong = g; l.ly_do_dong = y; };
-  const sl = l.cat ?? l.sl;
-  if (c > 0 ? b.l <= sl : b.h >= sl) dong(vuaKhop ? sl : c > 0 ? Math.min(sl, b.o) : Math.max(sl, b.o), l.cat ? 'khoa_lai' : 'cat_lo'); else if (!keo && !vuaKhop && (c > 0 ? b.h > l.tp : b.l < l.tp)) dong(l.tp, 'chot_loi'); else if (hetNgay) dong(b.c, 'het_ngay'); else if (het - l.mo_at! >= l.giu * 36e5) dong(b.c, 'het_gio');
+  const sl = l.cat ?? l.sl, khoa = L.keo || L.keo_phan; if (nguoc && !vuaKhop && !l.cat) return dong(b.o, 'dao_chieu');
+  if (c > 0 ? b.l <= sl : b.h >= sl) dong(vuaKhop ? sl : c > 0 ? Math.min(sl, b.o) : Math.max(sl, b.o), l.cat ? 'khoa_lai' : 'cat_lo'); else if (!khoa && !vuaKhop && (c > 0 ? b.h > l.tp : b.l < l.tp)) dong(l.tp, 'chot_loi'); else if (hetNgay) dong(b.c, 'het_ngay'); else if (het - l.mo_at! >= l.giu * 36e5) dong(b.c, 'het_gio');
   // Mức khóa dời sau khi xét xong nến, nên chỉ có tác dụng từ nến kế tiếp.
-  if (keo && !vuaKhop && l.tt === 'mo') { const R = Math.abs(l.vao - l.sl), tot = c > 0 ? b.h : b.l, k = tot - c * keo * R; if ((tot - (keoTu ? l.vao + c * keoTu * R : l.tp)) * c <= 0) return; l.cat = c > 0 ? Math.max(l.cat ?? k, k) : Math.min(l.cat ?? k, k); }
+  if (khoa && !vuaKhop && l.tt === 'mo') { const R = Math.abs(l.vao - l.sl), tot = c > 0 ? b.h : b.l, k = L.keo_phan ? l.vao + (tot - l.vao) * (1 - L.keo_phan) : tot - c * L.keo! * R; if ((tot - (L.keo_tu ? l.vao + c * L.keo_tu * R : l.tp)) * c <= 0) return; l.cat = c > 0 ? Math.max(l.cat ?? k, k) : Math.min(l.cat ?? k, k); }
 }
 /** Lãi lỗ theo phần trăm giá vào, đã trừ phí hai chiều, trượt giá khi cắt lỗ và phí funding ước tính. */
 export function laiPhan(l: Lenh, g: Gia): number {

@@ -1,7 +1,7 @@
 import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { fetchJson, Limiter } from './adapters/http.ts';
-import { buoc, laiPhan, ngayVn, tinHieu, type Gia, type Lenh, type LuatSmc, type Nen } from './smc.ts';
+import { buoc, cauTruc, laiPhan, ngayVn, tinHieu, type Gia, type Lenh, type LuatSmc, type Nen } from './smc.ts';
 import { MIN } from './util.ts';
 
 /** Coin vốn hóa lớn, hợp đồng USDT trên Binance có thanh khoản dày. Cấu hình so_coin lấy từ đầu danh sách. */
@@ -10,7 +10,7 @@ export const COIN = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'LINK', 'ADA', '
 export const GIA: Gia = { maker: 0.0002, taker: 0.0005, truot: 0.0002, funding: 0.0001 };
 export type Quy = 'day' | 'scalp' | 'lieu' | 'ngan';
 /** Các quỹ dùng chung một máy khớp lệnh. buoc: phút của nến dùng để khớp và đóng lệnh. */
-export const QUY: Record<Quy, { chinh: string; buoc: number; dat: string; ten: string }> = { day: { chinh: 'chinh', buoc: 15, dat: 'dt', ten: 'Quỹ Day Trade' }, scalp: { chinh: 's5', buoc: 1, dat: 'sc', ten: 'Quỹ Scalping' }, lieu: { chinh: 'r5_x5', buoc: 1, dat: 'lr', ten: 'Quỹ Scalping rủi ro' }, ngan: { chinh: 'a_keo', buoc: 1, dat: 'an', ten: 'Quỹ Ăn ngắn' } };
+export const QUY: Record<Quy, { chinh: string; buoc: number; dat: string; ten: string }> = { day: { chinh: 'chinh', buoc: 15, dat: 'dt', ten: 'Quỹ Day Trade' }, scalp: { chinh: 's5', buoc: 1, dat: 'sc', ten: 'Quỹ Scalping' }, lieu: { chinh: 'r5_x5', buoc: 1, dat: 'lr', ten: 'Quỹ Scalping rủi ro' }, ngan: { chinh: 'a_linh', buoc: 1, dat: 'an', ten: 'Quỹ Ăn ngắn' } };
 const S: LuatSmc = { khung: 5, huong: 60, n: 6, quet: 0, vung: 'fvg', rr: 2, nua: true, phien: false, cho: 12, giu: 6, toi_thieu: 0.004 };
 const R: LuatSmc = { khung: 5, huong: 240, n: 10, quet: 12, vung: 'fvg', rr: 5, nua: false, phien: false, cho: 12, giu: 24, toi_thieu: 0.004 };
 const N: LuatSmc = { khung: 5, huong: 60, n: 4, quet: 0, vung: 'ob', rr: 1, nua: false, phien: false, cho: 12, giu: 24, toi_thieu: 0.008, trong_ngay: true, dung_lai: 0.4 };
@@ -38,10 +38,11 @@ export const LUAT_DT: Record<string, { quy: Quy; ten: string; mo_ta: string; L: 
   r5_day: { quy: 'lieu', ten: 'FVG 5 phút, chốt x10', mo_ta: 'Không cần quét thanh khoản, FVG ở nửa giá tốt', L: { ...R, n: 3, quet: 0, nua: true, rr: 10 }, lenh: 357, hoc: -0.401, kiem: 0.111 },
   r1: { quy: 'lieu', ten: 'Khối lệnh có FVG 1 phút, chốt x10', mo_ta: 'Nến 1 phút, thuận xu hướng 1 giờ, chốt lời 10 lần rủi ro', L: { ...R, khung: 1, huong: 60, quet: 0, vung: 'ob_fvg', cho: 30, nua: true, rr: 10 }, lenh: 154, hoc: -0.131, kiem: 0.528 },
   r1_x5: { quy: 'lieu', ten: 'Khối lệnh có FVG 1 phút, chốt x5', mo_ta: 'Như bộ trên, chốt lời 5 lần rủi ro', L: { ...R, khung: 1, huong: 60, quet: 0, vung: 'ob_fvg', cho: 30, nua: true }, lenh: 158, hoc: -0.281, kiem: 0.449 },
+  a_linh: { quy: 'ngan', ten: 'Linh hoạt, có trần lỗ', mo_ta: 'Khối lệnh 5 phút. Gồng lãi: trả lại tối đa 30% mức lãi tốt nhất. Gồng lỗ: tới 1,5 lần khoảng cắt lỗ thường, cấu trúc 15 phút đảo chiều thì cắt sớm. Không giới hạn số lệnh trong ngày', L: { ...N, dung_lai: undefined, keo_phan: 0.3, tran: 1.5, dao: [15, 3] }, lenh: 168, hoc: 0.051, kiem: 0.155 },
   a_keo: { quy: 'ngan', ten: 'Khóa lãi từ 1R, để chạy tiếp', mo_ta: 'Khối lệnh 5 phút, cắt lỗ từ 0,8%. Lãi tới 1R thì khóa lãi, giá quay đầu 0,5R thì đóng. Ngày đã lãi thì không vào thêm', L: { ...N, keo: 0.5 }, lenh: 131, hoc: 0.045, kiem: 0.308 },
-  a_som: { quy: 'ngan', ten: 'Khóa lãi sớm từ 0,5R', mo_ta: 'Như bộ chính, lãi tới 0,5R là khóa, giá quay đầu 0,2R thì đóng, không giới hạn số lệnh trong ngày', L: { ...N, keo: 0.2, keo_tu: 0.5, dung_lai: undefined }, lenh: 171, hoc: -0.084, kiem: 0.173 },
-  a_dai: { quy: 'ngan', ten: 'Khóa lãi từ 2R, giữ qua đêm', mo_ta: 'Như bộ chính, khóa lãi khi lãi tới 2R, giữ tối đa 24 giờ, ngày đã lãi vẫn vào tiếp', L: { ...N, rr: 2, keo: 0.5, trong_ngay: false, dung_lai: undefined }, lenh: 199, hoc: 0.118, kiem: 0.38 },
-  a1: { quy: 'ngan', ten: 'Ăn 1R, xanh là nghỉ', mo_ta: 'Như bộ chính, chốt hết khi lãi 1R', L: N, lenh: 129, hoc: 0.007, kiem: 0.37 },
+  a_som: { quy: 'ngan', ten: 'Khóa lãi sớm từ 0,5R', mo_ta: 'Như bộ Khóa lãi từ 1R, lãi tới 0,5R là khóa, giá quay đầu 0,2R thì đóng, không giới hạn số lệnh trong ngày', L: { ...N, keo: 0.2, keo_tu: 0.5, dung_lai: undefined }, lenh: 171, hoc: -0.084, kiem: 0.173 },
+  a_dai: { quy: 'ngan', ten: 'Khóa lãi từ 2R, giữ qua đêm', mo_ta: 'Như bộ Khóa lãi từ 1R, khóa lãi khi lãi tới 2R, giữ tối đa 24 giờ, ngày đã lãi vẫn vào tiếp', L: { ...N, rr: 2, keo: 0.5, trong_ngay: false, dung_lai: undefined }, lenh: 199, hoc: 0.118, kiem: 0.38 },
+  a1: { quy: 'ngan', ten: 'Ăn 1R, xanh là nghỉ', mo_ta: 'Như bộ Khóa lãi từ 1R, chốt hết khi lãi 1R', L: N, lenh: 129, hoc: 0.007, kiem: 0.37 },
   a1_tiep: { quy: 'ngan', ten: 'Ăn 1R, đánh cả ngày', mo_ta: 'Như bộ Ăn 1R, ngày đã lãi vẫn vào tiếp', L: { ...N, dung_lai: undefined }, lenh: 169, hoc: -0.057, kiem: 0.295 },
   a15: { quy: 'ngan', ten: 'Ăn 1,5R, xanh là nghỉ', mo_ta: 'Như bộ Ăn 1R, chốt lời 1,5 lần rủi ro', L: { ...N, rr: 1.5 }, lenh: 148, hoc: 0.065, kiem: 0.424 },
   a05: { quy: 'ngan', ten: 'Ăn 0,5R, xanh là nghỉ', mo_ta: 'Như bộ Ăn 1R, chốt lời nửa rủi ro', L: { ...N, rr: 0.5 }, lenh: 78, hoc: -0.033, kiem: 0.155 },
@@ -69,7 +70,7 @@ export class KhoNen {
 const soDu = (db: DB, luat: string, von: number): number => von + Number(db.get("SELECT COALESCE(sum(lai_usd),0) s FROM dt_lenh WHERE luat=? AND tt='dong'", luat)!.s);
 const COT = 'tt, chieu, vao, sl, tp, cat, het_cho, giu, mo_at, dong_at, gia_dong, ly_do_dong';
 type Bao = (khoa: string, tin: string) => void;
-const so = (v: number): string => v >= 1000 ? v.toFixed(1) : v >= 10 ? v.toFixed(2) : v.toPrecision(4), LY: Record<string, string> = { chot_loi: 'Chốt lời', cat_lo: 'Cắt lỗ', khoa_lai: 'Khóa lãi', het_gio: 'Hết giờ giữ', het_ngay: 'Đóng cuối ngày' };
+const so = (v: number): string => v >= 1000 ? v.toFixed(1) : v >= 10 ? v.toFixed(2) : v.toPrecision(4), LY: Record<string, string> = { chot_loi: 'Chốt lời', cat_lo: 'Cắt lỗ', dao_chieu: 'Đảo chiều', khoa_lai: 'Khóa lãi', het_gio: 'Hết giờ giữ', het_ngay: 'Đóng cuối ngày' };
 
 /** Một lượt: đưa nến mới qua các lệnh đang có, tìm tín hiệu ở nến vừa đóng, ghi giá hiện tại. Mọi lệnh đều là giả lập. */
 export async function chayDay(db: DB, cfg: Config, kho: KhoNen, ng: Nguon, now: number, bao: Bao = () => {}, ds: Quy[] = ['day']): Promise<{ moi: number; mo: number; cho: number; loi: string[] }> {
@@ -84,17 +85,19 @@ export async function chayDay(db: DB, cfg: Config, kho: KhoNen, ng: Nguon, now: 
         const nen = new Map<number, Nen[]>(); let nho: Nen[] = [];
         if (dang.length) { nho = await kho.lay(coin, Q.buoc, now); const som = Math.min(...dang.map(d => d.xet_den)); if (nho.length && nho[0]!.t > som) nho = await kho.tu(coin, Q.buoc, som, now); }
         if (trong) for (const p of new Set(luat.flatMap(([, x]) => [x.L.khung, x.L.huong]))) nen.set(p, await kho.lay(coin, p, now));
+        // Lúc nào cấu trúc bị phá, ghi theo giờ đóng nến, để cắt lệnh ở giá mở của phút kế tiếp.
+        const dao = new Map<string, Map<number, number>>(); for (const d of dang) { const v = LUAT_DT[d.luat]!.L.dao; if (!v || dao.has(v.join())) continue; const a = await kho.lay(coin, v[0], now), p = cauTruc(a, v[1]).pha; dao.set(v.join(), new Map(a.flatMap((x, i) => p[i] ? [[x.t + v[0] * MIN, Math.sign(p[i]!)] as [number, number]] : []))); }
         db.tx(() => {
           for (const d of dang) {
-            const l = d as unknown as Lenh & Row, truoc = l.tt; let den = d.xet_den; for (const b of nho) if (b.t >= den) { buoc(l, b, Q.buoc, LUAT_DT[d.luat]!.L.trong_ngay, LUAT_DT[d.luat]!.L.keo, LUAT_DT[d.luat]!.L.keo_tu); den = b.t + ms; if (l.tt === 'dong' || l.tt === 'huy') break; }
+            const l = d as unknown as Lenh & Row, truoc = l.tt, L = LUAT_DT[d.luat]!.L; let den = d.xet_den; for (const b of nho) if (b.t >= den) { buoc(l, b, Q.buoc, L, !!L.dao && dao.get(L.dao.join())!.get(b.t) === -l.chieu); den = b.t + ms; if (l.tt === 'dong' || l.tt === 'huy') break; }
             if (den === d.xet_den) continue; const u: Row = { tt: l.tt, mo_at: l.mo_at, dong_at: l.dong_at, gia_dong: l.gia_dong, ly_do_dong: l.ly_do_dong, cat: l.cat ?? null, xet_den: den };
             if (l.tt === 'dong') { u.lai_usd = laiPhan(l, GIA) * l.vao * d.so_luong; u.lai_r = u.lai_usd / d.rui_ro_usd; }
             db.update('dt_lenh', d.id, u); if (d.luat !== Q.chinh) continue; const t = `${coin} ${l.chieu > 0 ? 'mua' : 'bán khống'}`, dauTin = `<b>${Q.ten} (ảo)</b>\n`;
-            if (truoc === 'cho' && (l.tt === 'mo' || l.tt === 'dong')) bao(`dt:${d.id}:mo`, `${dauTin}Khớp ${t} ở ${so(l.vao)}, cắt lỗ ${so(l.sl)}, ${LUAT_DT[d.luat]!.L.keo ? 'khóa lãi từ' : 'chốt lời'} ${so(l.tp)}`);
+            if (truoc === 'cho' && (l.tt === 'mo' || l.tt === 'dong')) bao(`dt:${d.id}:mo`, `${dauTin}Khớp ${t} ở ${so(l.vao)}, cắt lỗ ${so(l.sl)}, ${L.keo || L.keo_phan ? 'khóa lãi từ' : 'chốt lời'} ${so(l.tp)}`);
             if (l.tt === 'dong') bao(`dt:${d.id}:dong`, `${dauTin}${LY[l.ly_do_dong!]} ${t} ở ${so(l.gia_dong!)}: ${u.lai_usd >= 0 ? '+' : ''}${u.lai_usd.toFixed(2)} USD`);
           }
           if (trong) for (const [m, { L }] of luat) {
-            const s = tinHieu(nen.get(L.khung)!, nen.get(L.huong)!, L).at(-1);
+            let s = tinHieu(nen.get(L.khung)!, nen.get(L.huong)!, L).at(-1); if (s && L.tran) s = { ...s, sl: s.vao - (s.vao - s.sl) * L.tran };
             // Chỉ nhận tín hiệu của nến vừa đóng. Máy tắt lúc có tín hiệu thì bỏ qua, không vào bù theo giá đã biết.
             if (!s || now - s.t > Math.min(5, L.khung * 2) * MIN || now < s.t) continue;
             const mo = db.all("SELECT coin, vao*so_luong g FROM dt_lenh WHERE luat=? AND tt IN ('cho','mo')", m); if (mo.length >= q.toi_da_lenh || mo.some(x => x.coin === coin)) continue;

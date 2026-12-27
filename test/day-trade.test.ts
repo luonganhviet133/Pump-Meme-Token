@@ -65,29 +65,37 @@ test('Quỹ Scalping rủi ro: sổ riêng, rủi ro 3%, tắt trong cấu hình
 });
 test('Quỹ Ăn ngắn: đóng hết trước nửa đêm giờ Việt Nam, ngày đã lãi thì không vào thêm', async () => {
   const dem = Date.UTC(2026, 0, 1, 17), b = (t: number, l: number, h: number): Nen => ({ t, o: 101, h, l, c: 101.5 }); assert.equal(ngayVn(dem) - ngayVn(dem - 1), 1);
-  let l = lenh({ tt: 'mo', mo_at: dem - HOUR }); buoc(l, b(dem - 2 * MIN, 101, 102), 1, true); assert.equal(l.tt, 'mo'); buoc(l, b(dem - MIN, 101, 102), 1, true); assert.deepEqual([l.ly_do_dong, l.dong_at, l.gia_dong], ['het_ngay', dem, 101.5]);
-  l = lenh({ het_cho: dem + HOUR }); buoc(l, b(dem - MIN, 101, 102), 1, true); assert.equal(l.tt, 'huy'); l = lenh({ tt: 'mo', mo_at: dem - HOUR }); buoc(l, b(dem - MIN, 101, 102), 1); assert.equal(l.tt, 'mo');
+  let l = lenh({ tt: 'mo', mo_at: dem - HOUR }); buoc(l, b(dem - 2 * MIN, 101, 102), 1, { trong_ngay: true }); assert.equal(l.tt, 'mo'); buoc(l, b(dem - MIN, 101, 102), 1, { trong_ngay: true }); assert.deepEqual([l.ly_do_dong, l.dong_at, l.gia_dong], ['het_ngay', dem, 101.5]);
+  l = lenh({ het_cho: dem + HOUR }); buoc(l, b(dem - MIN, 101, 102), 1, { trong_ngay: true }); assert.equal(l.tt, 'huy'); l = lenh({ tt: 'mo', mo_at: dem - HOUR }); buoc(l, b(dem - MIN, 101, 102), 1); assert.equal(l.tt, 'mo');
   const cfg = structuredClone(DEFAULTS), a = Object.fromEntries(COIN.map((c, i) => [c, gia(16000, 11 + i * 7).map((x, j) => ({ ...x, t: T0 + j * MIN }))])), kho0 = new Map<string, Nen[]>(); let now = T0; const db = new DB(':memory:');
   const day = (c: string, p: number): Nen[] => { const k = c + p; if (!kho0.has(k)) kho0.set(k, gop(a[c]!, p, 1)); return kho0.get(k)!; };
   const ng: Nguon = { nen: async (c, p, n) => { const i = Math.floor((now - T0) / (p * MIN)) + 1; return day(c, p).slice(Math.max(0, i - n), i); }, gia: async () => Object.fromEntries(COIN.map(c => [c, a[c]![Math.floor((now - T0) / MIN) - 1]!.c])) }, kho = new KhoNen(ng);
   for (let i = 9000; i < 12500; i++) { now = T0 + i * MIN + 9000; await chayDay(db, cfg, kho, ng, now, () => {}, ['ngan']); }
-  const kl = db.all("SELECT * FROM dt_lenh WHERE ly_do_dong='khoa_lai'"); assert.ok(kl.length > 0 && kl.every(x => x.cat && LUAT_DT[x.luat]!.L.keo && (x.cat - x.vao) * x.chieu > 0)); assert.equal(db.get("SELECT count(*) n FROM dt_lenh WHERE ly_do_dong='chot_loi' AND luat IN ('a_keo','a_dai','a_som')")!.n, 0);
+  const kl = db.all("SELECT * FROM dt_lenh WHERE ly_do_dong='khoa_lai'"); assert.ok(kl.length > 0 && kl.every(x => x.cat && (LUAT_DT[x.luat]!.L.keo || LUAT_DT[x.luat]!.L.keo_phan) && (x.cat - x.vao) * x.chieu > 0)); assert.equal(db.get("SELECT count(*) n FROM dt_lenh WHERE ly_do_dong='chot_loi' AND luat IN ('a_linh','a_keo','a_dai','a_som')")!.n, 0);
+  const li = db.all("SELECT * FROM dt_lenh WHERE luat='a_linh'"); assert.ok(li.length > 0 && li.every(x => Math.abs(Math.abs(x.vao - x.sl) / Math.abs(x.tp - x.vao) - 1.5) < 1e-6 && x.rui_ro_usd <= 10.5 * 1.2 && (x.lai_r ?? 0) > -1.3), 'lỗ không được vượt trần');
   const ds = db.all('SELECT * FROM dt_lenh ORDER BY tin_at'); assert.ok(ds.length > 10, `có ${ds.length} lệnh`); let nghi = 0;
   for (const x of ds) { if (x.mo_at && LUAT_DT[x.luat]!.L.trong_ngay) assert.equal(ngayVn((x.dong_at ?? now) - 1), ngayVn(x.mo_at)); if (!LUAT_DT[x.luat]!.L.dung_lai) continue; const s = ds.filter(y => y.luat === x.luat && y.tt === 'dong' && y.dong_at <= x.tin_at && ngayVn(y.dong_at - 1) === ngayVn(x.tin_at)).reduce((t, y) => t + y.lai_r, 0); assert.ok(s < 0.4, `vào thêm khi đã lãi ${s}R`); }
   for (const x of ds.filter(y => y.luat === 'a1_tiep')) if (ds.filter(y => y.luat === 'a1_tiep' && y.tt === 'dong' && y.dong_at <= x.tin_at && ngayVn(y.dong_at - 1) === ngayVn(x.tin_at)).reduce((t, y) => t + y.lai_r, 0) >= 0.4) nghi++;
-  assert.ok(nghi > 0, 'bộ không nghỉ phải có lúc vào thêm'); const x = xemDay(db, cfg, now).quy.ngan; assert.ok(x.chinh.ngay >= x.chinh.ngay_lai && x.bang.length === 9);
+  assert.ok(nghi > 0, 'bộ không nghỉ phải có lúc vào thêm'); const x = xemDay(db, cfg, now).quy.ngan; assert.ok(x.chinh.ngay >= x.chinh.ngay_lai && x.bang.length === 10);
 });
 test('Khóa lãi: tới mốc thì không đóng, mức khóa chỉ dời theo chiều có lãi, quay đầu thì đóng', () => {
   for (const c of [1, -1]) {
     // Vào ở 100, cắt lỗ cách 2, mốc khóa lãi cách 2, khóa cách giá tốt nhất 0,5R là 1.
-    const p = (x: number): number => 100 + c * x, l = lenh({ tt: 'mo', mo_at: 0, chieu: c, vao: 100, sl: p(-2), tp: p(2) }), n = (i: number, xau: number, tot: number): void => buoc(l, { t: i * MIN, o: p((xau + tot) / 2), h: Math.max(p(xau), p(tot)), l: Math.min(p(xau), p(tot)), c: p((xau + tot) / 2) }, 1, false, 0.5);
+    const p = (x: number): number => 100 + c * x, l = lenh({ tt: 'mo', mo_at: 0, chieu: c, vao: 100, sl: p(-2), tp: p(2) }), n = (i: number, xau: number, tot: number): void => buoc(l, { t: i * MIN, o: p((xau + tot) / 2), h: Math.max(p(xau), p(tot)), l: Math.min(p(xau), p(tot)), c: p((xau + tot) / 2) }, 1, { keo: 0.5 });
     n(1, 0, 1.9); assert.ok(!l.cat); n(2, 1, 3); assert.deepEqual([l.tt, l.cat], ['mo', p(2)]); n(3, 2.1, 5); assert.equal(l.cat, p(4)); n(4, 4.1, 4.5); assert.equal(l.cat, p(4)); n(5, 3.8, 4.6);
     assert.deepEqual([l.tt, l.ly_do_dong, l.gia_dong, l.sl], ['dong', 'khoa_lai', p(4), p(-2)]);
   }
 });
 test('Khóa lãi sớm: bắt đầu từ 0,5R dù chưa tới mốc chốt lời, và ra lệnh vẫn có lãi sau phí', () => {
   for (const c of [1, -1]) {
-    const p = (x: number): number => 100 + c * x, l = lenh({ tt: 'mo', mo_at: 0, chieu: c, vao: 100, sl: p(-1), tp: p(1) }), n = (i: number, xau: number, tot: number): void => buoc(l, { t: i * MIN, o: p((xau + tot) / 2), h: Math.max(p(xau), p(tot)), l: Math.min(p(xau), p(tot)), c: p((xau + tot) / 2) }, 1, true, 0.2, 0.5);
+    const p = (x: number): number => 100 + c * x, l = lenh({ tt: 'mo', mo_at: 0, chieu: c, vao: 100, sl: p(-1), tp: p(1) }), n = (i: number, xau: number, tot: number): void => buoc(l, { t: i * MIN, o: p((xau + tot) / 2), h: Math.max(p(xau), p(tot)), l: Math.min(p(xau), p(tot)), c: p((xau + tot) / 2) }, 1, { trong_ngay: true, keo: 0.2, keo_tu: 0.5 });
     n(1, 0, 0.45); assert.ok(!l.cat); n(2, 0.4, 0.55); assert.ok(Math.abs(l.cat! - p(0.35)) < 1e-9); n(3, 0.3, 0.45); assert.deepEqual([l.tt, l.ly_do_dong], ['dong', 'khoa_lai']); assert.ok(laiPhan(l, GIA) > 0);
+  }
+});
+test('Linh hoạt: lệnh chạy càng xa càng được thở, đảo chiều khi chưa khóa lãi thì cắt, chạm trần thì cắt', () => {
+  const Lh = { keo_phan: 0.3 }; for (const c of [1, -1]) {
+    const p = (x: number): number => 100 + c * x, moi = (): Lenh => lenh({ tt: 'mo', mo_at: 0, chieu: c, vao: 100, sl: p(-1.5), tp: p(1) }), n = (l: Lenh, i: number, xau: number, tot: number, ng = false): void => buoc(l, { t: i * MIN, o: p((xau + tot) / 2), h: Math.max(p(xau), p(tot)), l: Math.min(p(xau), p(tot)), c: p((xau + tot) / 2) }, 1, Lh, ng), gan = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 1e-9, `${a} khác ${b}`);
+    let l = moi(); n(l, 1, 0, 0.9); assert.ok(!l.cat); n(l, 2, 0.8, 2); gan(l.cat!, p(1.4)); n(l, 3, 1.5, 4); gan(l.cat!, p(2.8)); n(l, 4, 2.9, 3, true); assert.equal(l.tt, 'mo'); n(l, 5, 2.5, 3); assert.equal(l.ly_do_dong, 'khoa_lai'); gan(l.gia_dong!, p(2.75));
+    l = moi(); n(l, 1, -0.8, -0.4, true); assert.equal(l.ly_do_dong, 'dao_chieu'); gan(l.gia_dong!, p(-0.6)); l = moi(); n(l, 1, -1.2, 0); assert.equal(l.tt, 'mo'); n(l, 2, -1.6, -1); assert.equal(l.ly_do_dong, 'cat_lo'); gan(l.gia_dong!, p(-1.5));
   }
 });
