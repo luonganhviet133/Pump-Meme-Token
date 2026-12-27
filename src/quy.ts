@@ -1,8 +1,8 @@
 import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { credibleLiquidity, fetchTokens } from './adapters/dex.ts';
-import { bangDau, dauGia, dauMua } from './dau-loai.ts';
-import { CAC_NGAN, LUAT, moNgan, MUC_TIEU, NGUNG_LO, thuNgan, xemDau, xemNgan, type Luat, type Ngan } from './ngan.ts';
+import { bangDau, dauGia, dauMua, taoThachDau } from './dau-loai.ts';
+import { CAC_NGAN, LUAT, luatCua, moNgan, MUC_TIEU, NGUNG_LO, thuNgan, xemDau, xemNgan, type Luat, type Ngan } from './ngan.ts';
 import { ghiViec, type HoiRuiRo } from './tac-tu.ts';
 import { DAY, HOUR, MIN, normAddr, type Chain } from './util.ts';
 
@@ -19,7 +19,7 @@ export const BO_LOC_GOC: ThamSo = {
 /** Các giá trị được thử khi tối ưu. Cỡ lệnh, số vị thế và số lệnh mỗi giờ giữ cố định để không tăng rủi ro một cách âm thầm. */
 const LUOI: Partial<Record<keyof ThamSo, (number | boolean)[]>> = {
   chi_da_chuyen: [true, false], liq_min: [5000, 8000, 12000, 20000], liq_max: [20000, 40000, 100000, 1e9], mc_min: [5000, 10000, 15000, 25000], mc_max: [40000, 100000, 300000, 3e6], holder_min: [20, 50, 100, 200, 400], top10_max: [20, 25, 30, 40, 50], dev_max: [0.1, 2, 5, 100],
-  tuoi_max: [5, 15, 60, 240, 1440], mua_ban_min: [0, 1, 1.2, 1.5, 2], vol_liq_min: [0, 1, 3, 10], cat_lo: [0.4, 0.5, 0.55, 0.65, 0.75], chot1_x: [1.5, 2, 3], chot1_pt: [0.2, 0.4, 0.6], chot2_x: [3, 4, 5, 8], chot2_pt: [0.2, 0.3], giam_dinh: [0.3, 0.45, 0.6], giam_dinh2: [0.45, 0.65, 0.75], giu_gio: [2, 6, 12, 24, 48],
+  tuoi_max: [5, 15, 60, 240, 1440], mua_ban_min: [0, 1, 1.2, 1.5, 2], vol_liq_min: [0, 1, 3, 10], cat_lo: [0.3, 0.4, 0.5, 0.55, 0.65, 0.75, 0.85], chot1_x: [1.3, 1.5, 2, 3, 5], chot1_pt: [0.2, 0.35, 0.5, 0.75, 1], chot2_x: [2, 3, 5, 8, 15], chot2_pt: [0.2, 0.3, 0.5], giam_dinh: [0.2, 0.3, 0.45, 0.6], giam_dinh2: [0.3, 0.45, 0.65, 0.8], giu_gio: [1, 2, 6, 12, 24],
 };
 export const RONG = { liq: 5000, mc: 5000, mc_max: 3e6, holder: 20, tuoi: 1440 }, BAC = [5000, 8000, 12000, 20000, 40000];
 const THEO_DOI = 7 * DAY, n = (v: unknown) => (v == null ? null : Number(v));
@@ -159,7 +159,7 @@ export function nhanTim(db: DB, cfg: Config, uv: Row[], g: Gia, at: number): { t
 const tenToken = (db: DB, id: number): string => db.get('SELECT symbol s, address a FROM tokens WHERE id=?', id)!.s || `token ${id}`;
 /** Dùng chung cho cả ba ngăn. Không có `timId` thì chỉ hỏi xem còn mua được không. */
 export function mua(db: DB, cfg: Config, dot: Row | null, ngan: Ngan, timId: number | null, tokenId: number, gia: number, tk: number, at: number): string {
-  if (!dot) return 'het_tien'; const b = boLoc(db, at), L: Luat = ngan === 'ngay' ? b.P : LUAT[ngan], dem = (ms: number) => db.get('SELECT count(*) n FROM quy_vi_the WHERE dot_id=? AND ngan=? AND mua_at>?', dot.id, ngan, at - ms)!.n;
+  if (!dot) return 'het_tien'; const b = boLoc(db, at), L: Luat = ngan === 'ngay' ? b.P : luatCua(db, ngan), dem = (ms: number) => db.get('SELECT count(*) n FROM quy_vi_the WHERE dot_id=? AND ngan=? AND mua_at>?', dot.id, ngan, at - ms)!.n;
   // Không mua chồng token đang giữ ở bất kỳ ngăn nào, và không quay lại một token vừa mua trong 7 ngày.
   if (db.get('SELECT 1 FROM quy_vi_the WHERE dot_id=? AND token_id=? AND (dong_at IS NULL OR (ngan=? AND mua_at>?))', dot.id, tokenId, ngan, at - 7 * DAY)) return 'da_mua_trong_dot';
   const n = giaTriNgan(db, cfg, dot.id)[ngan]; if (n.so >= L.toi_da_vi_the) return 'du_vi_the';
@@ -225,15 +225,19 @@ export function docMau(db: DB, now: number, ngay = 14): Mau[] {
   const rs = db.all("SELECT * FROM tim_token WHERE tim_at<=? AND tim_at>? AND quyet_dinh<>'rui_ro' AND ngan='ngay' ORDER BY tim_at, id", now - DAY, now - ngay * DAY), m = new Map<number, Mau['duong']>();
   return rs.map(r => { let d = m.get(r.token_id); if (!d) { d = Float64Array.from(db.all('SELECT at, gia, thanh_khoan FROM tim_gia WHERE token_id=? AND at<=? ORDER BY at', r.token_id, now).flatMap(x => [x.at, x.gia, x.thanh_khoan ?? 0])); m.set(r.token_id, d); } return { ...r, duong: d }; });
 }
+/** Một lệnh chạy trên đường giá đã ghi: chỉ nhìn giá sau lúc mua. */
+export function chayLenh(m: { gia: number; thanh_khoan: number; tim_at: number; duong: Float64Array }, P: ThamSo | Luat, p: Phi, han = Infinity): { r: number; at: number; x: number } {
+  const k = khopMua(40, m.gia, m.thanh_khoan, p), v: ViThe = { gia: k.gia, sl: k.sl, con: k.sl, dinh: m.gia / k.gia, buoc: 0, mua_at: m.tim_at }; let thu = 0, cuoi = { gia: m.gia, thanh_khoan: m.thanh_khoan };
+  const D = m.duong;
+  for (let i = 0; i < D.length && v.con; i += 3) { const at = D[i]!, gia = D[i + 1]!, tk = D[i + 2]!; if (at <= m.tim_at) continue; if (at >= han) break; cuoi = { gia, thanh_khoan: tk }; for (const l of xetBan(v, gia, tk, at, P)) thu += khopBan(l.sl, l.gia, tk, p).usd; }
+  if (v.con) thu += khopBan(v.con, cuoi.gia, cuoi.thanh_khoan, p).usd; return { r: thu / 40, at: m.tim_at, x: v.dinh };
+}
 /** Kết quả của từng lệnh nếu bộ lọc này được dùng: số nhân vốn sau phí. Mỗi token chỉ mua một lần. */
 export function thuLai(ms: Mau[], P: ThamSo, p: Phi, han = Infinity): { r: number; at: number; x: number }[] {
   const out: { r: number; at: number; x: number }[] = [], da = new Set<number>(), gan: number[] = [];
   for (const m of ms) {
     if (da.has(m.token_id) || !quaLoc(m, P)) continue; while (gan.length && gan[0]! <= m.tim_at - HOUR) gan.shift(); if (gan.length >= P.moi_gio) continue; gan.push(m.tim_at); da.add(m.token_id);
-    const k = khopMua(40, m.gia, m.thanh_khoan, p), v: ViThe = { gia: k.gia, sl: k.sl, con: k.sl, dinh: m.gia / k.gia, buoc: 0, mua_at: m.tim_at }; let thu = 0, cuoi = { gia: m.gia, thanh_khoan: m.thanh_khoan };
-    const D = m.duong;
-    for (let i = 0; i < D.length && v.con; i += 3) { const at = D[i]!, gia = D[i + 1]!, tk = D[i + 2]!; if (at <= m.tim_at) continue; if (at >= han) break; cuoi = { gia, thanh_khoan: tk }; for (const l of xetBan(v, gia, tk, at, P)) thu += khopBan(l.sl, l.gia, tk, p).usd; }
-    if (v.con) thu += khopBan(v.con, cuoi.gia, cuoi.thanh_khoan, p).usd; out.push({ r: thu / 40, at: m.tim_at, x: v.dinh });
+    out.push(chayLenh(m as Mau & { gia: number; thanh_khoan: number; tim_at: number }, P, p, han));
   }
   return out;
 }
@@ -243,7 +247,7 @@ export function cham(a: { r: number; x: number }[], ngay: number): Row {
   return { so_lenh: k, lai_tb: tb, sai, can_duoi: duoi, diem: duoi > 0 ? duoi * Math.min(40, k / Math.max(1, ngay)) : duoi, thang: k ? v.filter(x => x > 0).length / k : 0, x5: a.filter(t => t.x >= 5).length };
 }
 const rng = (s: number) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-export const TOI_THIEU = { mau: 200, lenh_hoc: 20, lenh_kiem: 10, hon: 1.64 };
+export const TOI_THIEU = { mau: 200, lenh_hoc: 20, lenh_kiem: 10, hon: 2.3 };
 /** Học trên phần dữ liệu cũ, rồi chấm trên phần mới mà bước học chưa từng thấy. Chỉ thay bộ lọc khi thắng ở cả hai phần. */
 export function toiUu(db: DB, cfg: Config, ngay: string, now: number, soThu = 300): Row {
   const cu = boLoc(db, now), ms = docMau(db, now), p = phiCua(cfg), ghi = (o: Row) => { db.insert('toi_uu', { ngay, at: now, so_mau: ms.length, so_x5: new Set(ms.filter(m => m.x5_at).map(m => m.token_id)).size, cu_id: cu.id, ...o, chi_tiet: JSON.stringify(o.chi_tiet ?? {}) }, 'OR REPLACE'); return o; };
@@ -259,7 +263,8 @@ export function toiUu(db: DB, cfg: Config, ngay: string, now: number, soThu = 30
   }
   const chi_tiet: Row = { da_thu: thu, cu: { hoc: cuHoc, kiem: cuKiem } }, pt = (v: number) => `${(v * 100).toFixed(1)}%`;
   if (best.P === cu.P) return ghi({ chi_tiet, ket_luan: `Đã thử ${thu} bộ lọc, không bộ nào tốt hơn trên phần dữ liệu học. Giữ bộ lọc hiện tại.` });
-  const moi = cham(thuLai(kiem, best.P, p), nk), doi = (Object.keys(best.P) as (keyof ThamSo)[]).filter(k => best.P[k] !== cu.P[k]).map(k => ({ k, cu: cu.P[k], moi: best.P[k] })); Object.assign(chi_tiet, { moi: { hoc: best.d, kiem: moi }, doi });
+  // Bộ tốt nhất lúc học luôn được đem đi thi trên token mới, kể cả khi chưa đủ bằng chứng để thay bộ đang dùng.
+  taoThachDau(db, best.P, now); const moi = cham(thuLai(kiem, best.P, p), nk), doi = (Object.keys(best.P) as (keyof ThamSo)[]).filter(k => best.P[k] !== cu.P[k]).map(k => ({ k, cu: cu.P[k], moi: best.P[k] })); Object.assign(chi_tiet, { moi: { hoc: best.d, kiem: moi }, doi });
   // Phần hơn phải lớn hơn hẳn dao động ngẫu nhiên, nếu không mỗi ngày bộ lọc sẽ đổi theo may rủi.
   const hon = (moi.lai_tb - cuKiem.lai_tb) / Math.max(1e-9, Math.hypot(moi.sai, cuKiem.sai)); chi_tiet.hon = hon;
   if (moi.so_lenh < TOI_THIEU.lenh_kiem || hon < TOI_THIEU.hon || moi.diem <= cuKiem.diem || moi.lai_tb <= cuKiem.lai_tb) return ghi({ chi_tiet, ket_luan: `Bộ tốt nhất khi học không thắng rõ trên phần kiểm chứng (${moi.so_lenh} lệnh, trung bình ${pt(moi.lai_tb)} so với ${pt(cuKiem.lai_tb)}). Giữ bộ lọc hiện tại.` });
@@ -268,6 +273,28 @@ export function toiUu(db: DB, cfg: Config, ngay: string, now: number, soThu = 30
     const ly = `Trên dữ liệu kiểm chứng: trung bình ${pt(moi.lai_tb)} mỗi lệnh, bộ cũ ${pt(cuKiem.lai_tb)}`; db.run('UPDATE bo_loc SET den_at=? WHERE id=?', now, cu.id);
     const id = db.insert('bo_loc', { tu_at: now, tham_so: JSON.stringify(best.P), tu_id: cu.id, ly_do: ly }).id; return ghi({ moi_id: id, chi_tiet, ket_luan: `Đổi sang bộ lọc ${id}. ${ly}.` });
   });
+}
+const LUOI_DAI: Partial<Record<keyof Luat, number[]>> = {
+  cat_lo: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8], chot1_x: [1.5, 2, 3, 5, 10], chot1_pt: [0.2, 0.34, 0.5, 0.75, 1], chot2_x: [3, 5, 10, 20, 50], chot2_pt: [0.2, 0.3, 0.5], giam_dinh: [0.3, 0.4, 0.5, 0.6, 0.7], giam_dinh2: [0.4, 0.5, 0.65, 0.75, 0.85], giu_gio: [48, 120, 168, 336, 720], diem_min: [0, 50, 60, 65, 70, 75, 80],
+};
+export const DAI = { mau: 60, hoc: 20, kiem: 12, chin: { tuan: 5 * DAY, thang: 10 * DAY } };
+/** Tối ưu luật bán và điểm vào của ngăn dài trên đường giá của mọi token từng vào tầm ngắm, cùng cách học và kiểm chứng như ngăn ngày. */
+export function toiUuDai(db: DB, cfg: Config, ngan: 'tuan' | 'thang', now: number, soThu = 300): Row {
+  const p = phiCua(cfg), cu = luatCua(db, ngan), ten = ngan === 'tuan' ? 'tuần' : 'tháng', ms = db.all("SELECT token_id, mua_at, dau_hieu FROM cl_vi_the WHERE ma='dai_tat_ca' AND dau_hieu IS NOT NULL AND mua_at<=? AND mua_at>? ORDER BY mua_at, id", now - DAI.chin[ngan], now - 60 * DAY).map(v => ({ ...v, d: JSON.parse(v.dau_hieu) as Row }) as Row).filter(v => v.d.ngan === ngan)
+    .map(v => ({ tim_at: v.mua_at as number, gia: v.d.gia_mua as number, thanh_khoan: v.d.tk_mua as number, diem: v.d.diem as number, duong: Float64Array.from(db.all('SELECT at, gia, thanh_khoan FROM tim_gia WHERE token_id=? AND at>? AND at<=? ORDER BY at', v.token_id, v.mua_at, now).flatMap(x => [x.at, x.gia, x.thanh_khoan ?? 0])) }));
+  if (ms.length < DAI.mau) return { ket_luan: `Ngăn ${ten}: có ${ms.length}/${DAI.mau} token đủ thời gian theo dõi. Giữ luật hiện tại.` };
+  const moc = ms[Math.floor(ms.length * 0.7)]!.tim_at, hoc = ms.filter(m => m.tim_at < moc), kiem = ms.filter(m => m.tim_at >= moc), ch = (a: typeof ms, L: Luat, han?: number) => cham(a.filter(m => m.diem >= L.diem_min!).map(m => chayLenh(m, L, p, han)), 1);
+  const rd = rng(Math.floor(now / DAY) + (ngan === 'tuan' ? 1 : 2)), ks = Object.keys(LUOI_DAI) as (keyof Luat)[]; let tot = { L: cu, d: ch(hoc, cu, moc) };
+  for (let i = 0; i < soThu; i++) {
+    const L = { ...(i < soThu / 2 ? cu : tot.L) } as Record<string, number>; for (let k = 1 + Math.floor(rd() * 3); k > 0; k--) { const key = ks[Math.floor(rd() * ks.length)]!, g = LUOI_DAI[key]!; L[key] = g[Math.floor(rd() * g.length)]!; }
+    const T = L as unknown as Luat; if (T.chot1_x >= T.chot2_x) continue; const d = ch(hoc, T, moc); if (d.so_lenh >= DAI.hoc && d.diem > tot.d.diem) tot = { L: T, d };
+  }
+  if (tot.L === cu) return { ket_luan: `Ngăn ${ten}: không luật nào tốt hơn trên phần dữ liệu học. Giữ luật hiện tại.` };
+  const a = ch(kiem, tot.L), b = ch(kiem, cu), hon = (a.lai_tb - b.lai_tb) / Math.max(1e-9, Math.hypot(a.sai, b.sai)), pt = (v: number) => `${(v * 100).toFixed(1)}%`;
+  if (a.so_lenh < DAI.kiem || hon < TOI_THIEU.hon || a.lai_tb <= 0) return { ket_luan: `Ngăn ${ten}: luật thử tốt nhất chưa thắng rõ trên phần kiểm chứng (${a.so_lenh} lệnh, ${pt(a.lai_tb)} so với ${pt(b.lai_tb)}). Giữ luật hiện tại.` };
+  if (!cfg.quy_ao.tu_toi_uu) return { ket_luan: `Ngăn ${ten}: có luật tốt hơn nhưng tự tối ưu đang tắt.` };
+  const ly = `Trên dữ liệu kiểm chứng: trung bình ${pt(a.lai_tb)} mỗi lệnh, luật cũ ${pt(b.lai_tb)}`;
+  return db.tx(() => { db.run('UPDATE luat_ngan SET den_at=? WHERE ngan=? AND den_at IS NULL', now, ngan); const id = db.insert('luat_ngan', { ngan, tu_at: now, luat: JSON.stringify(tot.L), ly_do: ly }).id; return { moi_id: id, ket_luan: `Ngăn ${ten}: đổi luật. ${ly}.` }; });
 }
 export const ngayCua = (t: number, tz: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
 export const donGia = (db: DB, now: number) => db.run('DELETE FROM tim_gia WHERE at<? AND token_id NOT IN (SELECT token_id FROM quy_vi_the WHERE dong_at IS NULL)', now - 60 * DAY).changes;
@@ -292,6 +319,7 @@ export function xemQuy(db: DB, cfg: Config, q: { tab?: string | null; loc?: stri
     out.tim = db.all(`SELECT m.*, ${tk} FROM tim_token m JOIN tokens t ON t.id=m.token_id WHERE m.tim_at BETWEEN ? AND ? ${w} ORDER BY m.id DESC LIMIT 300`, d.bat_dau, den).map(r => ({ ...r, ly_do: JSON.parse(r.ly_do) }));
   } else if (q.tab === 'loc') {
     out.cac_bo = db.all("SELECT b.*, (SELECT count(*) FROM quy_vi_the v WHERE v.ngan='ngay' AND v.bo_loc_id=b.id) so_mua, (SELECT count(*) FROM quy_vi_the v WHERE v.ngan='ngay' AND v.bo_loc_id=b.id AND v.dat_at IS NOT NULL) so_dat, (SELECT sum(lai) FROM quy_vi_the v WHERE v.ngan='ngay' AND v.bo_loc_id=b.id) lai FROM bo_loc b ORDER BY id DESC").map(b => ({ ...b, tham_so: { ...BO_LOC_GOC, ...JSON.parse(b.tham_so) } }));
+    out.luat = db.all('SELECT * FROM luat_ngan ORDER BY id DESC LIMIT 20').map(x => ({ ...x, luat: JSON.parse(x.luat) }));
     out.toi_uu = db.all('SELECT * FROM toi_uu ORDER BY at DESC LIMIT 60').map(x => ({ ...x, chi_tiet: JSON.parse(x.chi_tiet) }));
     out.san_sang = { co: db.get('SELECT count(*) n FROM tim_token WHERE ngan=\'ngay\' AND tim_at<=? AND tim_at>?', now - DAY, now - 14 * DAY)!.n, can: TOI_THIEU.mau };
   } else if (q.tab === 'san') {

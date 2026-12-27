@@ -142,7 +142,10 @@ INSERT INTO quy_ky(dot_id, bat_dau, ket_thuc, dau) SELECT id, bat_dau, ket_thuc,
 INSERT INTO bo_loc(tu_at, tham_so, tu_id, ly_do) SELECT unixepoch()*1000, json_set(tham_so, '$.chot1_pt', 0.5, '$.chot2_x', 3, '$.giam_dinh2', 0.65, '$.co_lenh', 0.08, '$.toi_da_vi_the', 12, '$.moi_gio', 3), id, 'Bản 1.7.0: bộ này chỉ dùng cho ngăn ngày, chốt ở x2 và x3' FROM bo_loc WHERE den_at IS NULL;
 UPDATE bo_loc SET den_at=unixepoch()*1000 WHERE den_at IS NULL AND id<(SELECT max(id) FROM bo_loc);`, `
 ALTER TABLE theo_dau ADD COLUMN rui_ro TEXT;
-ALTER TABLE theo_dau ADD COLUMN xet_at INTEGER;`];
+ALTER TABLE theo_dau ADD COLUMN xet_at INTEGER;`, `
+CREATE TABLE luat_ngan(id INTEGER PRIMARY KEY, ngan TEXT NOT NULL, tu_at INTEGER NOT NULL, den_at INTEGER, luat TEXT NOT NULL, ly_do TEXT NOT NULL);
+CREATE TABLE thach_dau(id INTEGER PRIMARY KEY, tao_at INTEGER NOT NULL, ket_at INTEGER, tham_so TEXT NOT NULL, ly_do TEXT NOT NULL);
+ALTER TABLE cl_vi_the ADD COLUMN dau_hieu TEXT;`];
 
 export class DB {
   sql: DatabaseSync;

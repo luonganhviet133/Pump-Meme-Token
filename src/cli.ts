@@ -6,7 +6,7 @@ import { loadConfig } from './config.ts';
 import { Radar } from './core.ts';
 import { seedDemo } from './demo.ts';
 import { readOps, replay } from './replay.ts';
-import { ngayCua, toiUu } from './quy.ts';
+import { ngayCua, toiUu, toiUuDai } from './quy.ts';
 import { backup, donBan, restore } from './backup.ts';
 import { lastClosedDay, parseCandleCsv, poolAt, rankDay, saveCandles } from './history.ts';
 import { Monitor, fetchJson } from './adapters/http.ts';
@@ -100,7 +100,7 @@ async function main(): Promise<void> {
     case 'mo-phong': { const db = open(), cfg = loadConfig(), t = token(new Radar(db, cfg), chain, need(v.token, 'token')), at = Date.parse(need(v.luc, 'luc')); if (Number.isNaN(at)) throw new Error('--luc phải là thời gian ISO có múi giờ'); const x = simulate(db, cfg, t.id, at); console.log(x.reason + (x.callId ? ` (#${x.callId})` : '')); db.close(); break; }
     case 'smoke': { const db = open(), rs = await smoke(db, v.chi); for (const r of rs) console.log(`${r.ok ? 'ĐẠT ' : 'KHÔNG'} ${r.adapter.padEnd(22)} ${r.detail}${r.ok ? `\n      ${r.entity}  ${r.url}` : ''}`); console.log(`\n${rs.filter(r => r.ok).length}/${rs.length} đạt. Kết quả lưu trong trang Nguồn.`); db.close(); process.exitCode = rs.every(r => r.ok || r.adapter === 'telegram') ? 0 : 1; break; }
     case 'backup': { const db = open(), tu = v['tu-dong'] === true; console.log(`Đã sao lưu vào ${await backup(db, v.demo ? 'demo' : 'live', undefined, tu)}`); if (tu) donBan(loadConfig().sao_luu.giu_ban); db.close(); break; }
-    case 'toi-uu': { const db = open(), cfg = loadConfig(); setClockOffset(Number(db.setting('clock_offset') ?? 0)); console.log(toiUu(db, cfg, ngayCua(clock(), cfg.hien_thi.mui_gio), clock()).ket_luan); db.close(); break; }
+    case 'toi-uu': { const db = open(), cfg = loadConfig(); setClockOffset(Number(db.setting('clock_offset') ?? 0)); console.log([toiUu(db, cfg, ngayCua(clock(), cfg.hien_thi.mui_gio), clock(), 600).ket_luan, ...(['tuan', 'thang'] as const).map(n => toiUuDai(db, cfg, n, clock()).ket_luan)].join(' ')); db.close(); break; }
     case 'restore': { const d = path.resolve(need(v['thu-muc'], 'thu-muc')); if (!existsSync(path.join(d, 'radar.db'))) throw new Error('Thư mục này không phải bản sao lưu'); const r = restore(d); console.log(`Đã khôi phục.${r.kept ? ` Bản trước đó giữ tại ${r.kept}` : ''}`); break; }
     default: console.log(HELP);
   }

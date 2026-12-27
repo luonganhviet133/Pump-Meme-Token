@@ -1,7 +1,7 @@
 import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { BO_LOC_GOC, boLoc, khopBan, khopMua, phiCua, quaLoc, xetBan, type ThamSo, type ViThe } from './quy.ts';
-import { LUAT, type Luat } from './luat.ts';
+import { LUAT, luatCua, type Luat } from './luat.ts';
 import type { XuHuong } from './ngan.ts';
 import { DAY, HOUR } from './util.ts';
 
@@ -33,10 +33,10 @@ export const CHIEN_LUOC: ChienLuoc[] = [
 ];
 /** Nhóm dài hạn thi trên token trong tầm ngắm. Mốc so sánh là mua hết mọi token trong tầm ngắm. */
 type UngDai = XuHuong & { ngan: 'tuan' | 'thang'; diem: number; gio: number };
-export const DAI_HAN: { ma: string; L: Luat; chon: (x: UngDai) => boolean }[] = [
+export const DAI_HAN: { ma: string; L: Luat; chon: (x: UngDai, L: Luat) => boolean }[] = [
   { ma: 'dai_tat_ca', L: LUAT.tuan, chon: () => true },
-  { ma: 'dai_tuan', L: LUAT.tuan, chon: x => x.ngan === 'tuan' && x.diem >= 60 && x.gio >= 2 },
-  { ma: 'dai_thang', L: LUAT.thang, chon: x => x.ngan === 'thang' && x.diem >= 65 && x.gio >= 24 },
+  { ma: 'dai_tuan', L: LUAT.tuan, chon: (x, L) => x.ngan === 'tuan' && x.diem >= L.diem_min! && x.gio >= 2 },
+  { ma: 'dai_thang', L: LUAT.thang, chon: (x, L) => x.ngan === 'thang' && x.diem >= L.diem_min! && x.gio >= 24 },
   { ma: 'dai_diem_cao', L: LUAT.tuan, chon: x => x.diem >= 75 },
   { ma: 'dai_moi_song', L: LUAT.tuan, chon: x => x.tuoi_ngay <= 7 },
   { ma: 'dai_lau_nam', L: LUAT.thang, chon: x => x.tuoi_ngay >= 60 },
@@ -45,21 +45,33 @@ export const DAI_HAN: { ma: string; L: Luat; chon: (x: UngDai) => boolean }[] = 
   { ma: 'dai_von_nho', L: LUAT.tuan, chon: x => x.von_hoa < 1e6 },
   { ma: 'dai_cho_x10', L: { ...LUAT.thang, cat_lo: 0.35, chot1_x: 10, chot1_pt: 0.5, chot2_x: 30, chot2_pt: 0.3 }, chon: () => true },
 ];
+/** Hai chiến lược này luôn đi theo luật đang dùng của ngăn. */
+const luatDai = (db: DB, c: { ma: string; L: Luat }) => (c.ma === 'dai_tuan' ? luatCua(db, 'tuan') : c.ma === 'dai_thang' ? luatCua(db, 'thang') : c.L);
 const DAI = new Set(DAI_HAN.map(c => c.ma)), MOC: Record<string, string> = { ngay: 'ngau_nhien', dai: 'dai_tat_ca' };
 const CO = 40, MOI_GIO = 20, HAN = 6.5 * DAY, HAN_DAI = 29.5 * DAY, AI_NHIN_LAI = 50, AI_TOI_THIEU = 10;
 export const DAU = { lenh: 40, hon: 3, tuoi: 6 * HOUR };
 
-function vao(db: DB, cfg: Config, ma: string, P: ThamSo | Luat, r: { token_id: number; tim_id: number; gia: number; thanh_khoan: number }, at: number): boolean {
+function vao(db: DB, cfg: Config, ma: string, P: ThamSo | Luat, r: { token_id: number; tim_id: number; gia: number; thanh_khoan: number; dau_hieu?: Row }, at: number): boolean {
   if (db.get('SELECT 1 FROM cl_vi_the WHERE ma=? AND token_id=?', ma, r.token_id) || db.get('SELECT count(*) n FROM cl_vi_the WHERE ma=? AND mua_at>?', ma, at - HOUR)!.n >= MOI_GIO) return false;
-  const k = khopMua(CO, r.gia, r.thanh_khoan, phiCua(cfg)); db.insert('cl_vi_the', { ma, token_id: r.token_id, tim_id: r.tim_id, tham_so: JSON.stringify(P), mua_at: at, gia_mua: k.gia, so_luong: k.sl, con_lai: k.sl, dinh_x: r.gia / k.gia, buoc: 0, thu_ve: 0, dang_co: khopBan(k.sl, r.gia, r.thanh_khoan, phiCua(cfg)).usd }); return true;
+  const k = khopMua(CO, r.gia, r.thanh_khoan, phiCua(cfg)); db.insert('cl_vi_the', { ma, token_id: r.token_id, tim_id: r.tim_id, tham_so: JSON.stringify(P), dau_hieu: r.dau_hieu ? JSON.stringify(r.dau_hieu) : null, mua_at: at, gia_mua: k.gia, so_luong: k.sl, con_lai: k.sl, dinh_x: r.gia / k.gia, buoc: 0, thu_ve: 0, dang_co: khopBan(k.sl, r.gia, r.thanh_khoan, phiCua(cfg)).usd }); return true;
+}
+/** Chiến lược do bước tối ưu mỗi ngày sinh ra, mã `m` kèm số. Chúng chỉ mua token mới, nên không thể ăn gian bằng dữ liệu đã học. */
+const thachDau = (db: DB) => db.all('SELECT * FROM thach_dau WHERE ket_at IS NULL ORDER BY id').map(t => ({ ma: `m${t.id}`, P: JSON.parse(t.tham_so) as ThamSo, tao_at: t.tao_at as number }));
+const dangThi = (db: DB): ChienLuoc[] => [...CHIEN_LUOC, ...thachDau(db)];
+export const TOI_DA_THACH_DAU = 10;
+export function taoThachDau(db: DB, P: ThamSo, now: number): number | null {
+  const ts = JSON.stringify(P), ket = (ma: string) => db.run('UPDATE thach_dau SET ket_at=? WHERE id=?', now, Number(ma.slice(1))); if (db.all('SELECT tham_so FROM thach_dau').some(t => t.tham_so === ts)) return null;
+  const du = bangDau(db, now, 0, DAU.tuoi).filter(x => x.moi && x.so_lenh >= DAU.lenh); for (const x of du) if (x.z !== null && x.z < 0) ket(x.ma);
+  if (thachDau(db).length >= TOI_DA_THACH_DAU) { const con = new Set(thachDau(db).map(t => t.ma)), kem = du.filter(x => con.has(x.ma)).sort((a, b) => a.lai_tb - b.lai_tb)[0]; if (!kem) return null; ket(kem.ma); }
+  return db.insert('thach_dau', { tao_at: now, tham_so: ts, ly_do: 'Tốt nhất trên phần dữ liệu học' }).id;
 }
 /** Gọi khi một token vừa được xét. Token bị thẩm định chặn thì không chiến lược nào được mua. */
 export function dauMua(db: DB, cfg: Config, r: Row, timId: number, at: number): void {
-  for (const c of CHIEN_LUOC) if (!c.ai) { const P = c.ma === 'dang_dung' ? boLoc(db, at).P : { ...BO_LOC_GOC, ...c.P }; if (quaLoc(r, P) && (!c.chon || c.chon(r))) vao(db, cfg, c.ma, P, { token_id: r.token_id, tim_id: timId, gia: r.gia, thanh_khoan: r.thanh_khoan }, at); }
+  for (const c of dangThi(db)) if (!c.ai) { const P = c.ma === 'dang_dung' ? boLoc(db, at).P : { ...BO_LOC_GOC, ...c.P }; if (quaLoc(r, P) && (!c.chon || c.chon(r))) vao(db, cfg, c.ma, P, { token_id: r.token_id, tim_id: timId, gia: r.gia, thanh_khoan: r.thanh_khoan }, at); }
 }
 /** Những chiến lược dài hạn muốn mua token này mà chưa mua. */
-export const muonDai = (db: DB, tokenId: number, x: UngDai) => { const da = new Set(db.all('SELECT ma FROM cl_vi_the WHERE token_id=?', tokenId).map(v => v.ma)); return DAI_HAN.filter(c => !da.has(c.ma) && c.chon(x)); };
-export function dauDai(db: DB, cfg: Config, tokenId: number, x: UngDai, gia: number, tk: number, at: number): number { let k = 0; for (const c of muonDai(db, tokenId, x)) if (vao(db, cfg, c.ma, c.L, { token_id: tokenId, tim_id: 0, gia, thanh_khoan: tk }, at)) k++; return k; }
+export const muonDai = (db: DB, tokenId: number, x: UngDai) => { const da = new Set(db.all('SELECT ma FROM cl_vi_the WHERE token_id=?', tokenId).map(v => v.ma)); return DAI_HAN.filter(c => !da.has(c.ma) && c.chon(x, luatDai(db, c))); };
+export function dauDai(db: DB, cfg: Config, tokenId: number, x: UngDai, gia: number, tk: number, at: number): number { const { address: _a, symbol: _s, name: _n, ...so } = x, dau_hieu = { ...so, gia_mua: gia, tk_mua: tk }; let k = 0; for (const c of muonDai(db, tokenId, x)) if (vao(db, cfg, c.ma, luatDai(db, c), { token_id: tokenId, tim_id: 0, gia, thanh_khoan: tk, dau_hieu }, at)) k++; return k; }
 /** AI hay cho điểm thấp đồng loạt, nên so với trung vị các lần chấm trước thay vì một ngưỡng cố định. Mua theo giá lúc AI trả lời. */
 export function dauAi(db: DB, cfg: Config, timId: number, diem: number, at: number): boolean {
   const cu = db.all('SELECT ai_diem d FROM tim_token WHERE ai_diem IS NOT NULL AND id<>? ORDER BY id DESC LIMIT ?', timId, AI_NHIN_LAI).map(x => x.d as number).sort((a, b) => a - b); if (cu.length < AI_TOI_THIEU || diem <= cu[cu.length >> 1]!) return false;
@@ -78,22 +90,23 @@ export const KIEM = { ngay: { lenh: 100, tuoi: 12 * HOUR }, dai: { lenh: 40, tuo
 const tk = (v: number[]) => { const n = v.length, tb = n ? v.reduce((s, x) => s + x, 0) / n : 0; return { n, tb, sai: n > 1 ? Math.sqrt(v.reduce((s, x) => s + (x - tb) ** 2, 0) / (n - 1) / n) : 1 }; };
 /** Lãi mỗi lệnh gồm cả phần đang giữ tính theo giá bán ngay. Chặn trần x10 để một token may mắn không quyết định tất cả. */
 export function bangDau(db: DB, now: number, tu = 0, tuoi = 0): Row[] {
-  const m = new Map<string, Row[]>([...CHIEN_LUOC, ...DAI_HAN].map(c => [c.ma, []])); for (const v of db.all('SELECT ma, mua_at, thu_ve+dang_co ve, dinh_x, dong_at FROM cl_vi_the WHERE mua_at>=? AND mua_at<=? ORDER BY mua_at, id', tu, now - tuoi)) m.get(v.ma)?.push(v);
+  const m = new Map<string, Row[]>([...dangThi(db), ...DAI_HAN].map(c => [c.ma, []])), moi = new Map(thachDau(db).map(t => [t.ma, t])); for (const v of db.all('SELECT ma, mua_at, thu_ve+dang_co ve, dinh_x, dong_at FROM cl_vi_the WHERE mua_at>=? AND mua_at<=? ORDER BY mua_at, id', tu, now - tuoi)) m.get(v.ma)?.push(v);
   const lai = (a: Row[]) => a.map(x => Math.min(9, x.ve / CO - 1)), chin = (ma: string) => { const k = KIEM[DAI.has(ma) ? 'dai' : 'ngay']; return (m.get(ma) ?? []).filter(x => x.dong_at || now - x.mua_at >= k.tuoi); };
   return [...m].map(([ma, a]) => {
-    const nhom = DAI.has(ma) ? 'dai' : 'ngay', la_moc = MOC[nhom] === ma, t = tk(lai(a)), v = lai(a), c = chin(ma), lc = lai(c), tc = tk(lc), mo = tk(lai(chin(MOC[nhom]!))), K = KIEM[nhom], z = tc.n > 1 && mo.n > 1 ? (tc.tb - mo.tb) / Math.max(1e-9, Math.hypot(tc.sai, mo.sai)) : null;
-    const dau = c[0]?.mua_at ?? now, cuoi = c.at(-1)?.mua_at ?? now, giua = (dau + cuoi) / 2, nua = [tk(lai(c.filter(x => x.mua_at < giua))), tk(lai(c.filter(x => x.mua_at >= giua)))], bo = [...lc].sort((x, y) => y - x).slice(Math.max(3, Math.ceil(lc.length * 0.05))), them = tk(lc.map(x => (x + 1) * (1 - KIEM.phi_them) ** 2 - 1));
+    const nhom = DAI.has(ma) ? 'dai' : 'ngay', la_moc = MOC[nhom] === ma, t = tk(lai(a)), v = lai(a), c = chin(ma), lc = lai(c), tc = tk(lc), dau = c[0]?.mua_at ?? now, mo = tk(lai(chin(MOC[nhom]!).filter(x => x.mua_at >= dau - HOUR))), K = KIEM[nhom], z = tc.n > 1 && mo.n > 1 ? (tc.tb - mo.tb) / Math.max(1e-9, Math.hypot(tc.sai, mo.sai)) : null;
+    const cuoi = c.at(-1)?.mua_at ?? now, giua = (dau + cuoi) / 2, nua = [tk(lai(c.filter(x => x.mua_at < giua))), tk(lai(c.filter(x => x.mua_at >= giua)))], bo = [...lc].sort((x, y) => y - x).slice(Math.max(3, Math.ceil(lc.length * 0.05))), them = tk(lc.map(x => (x + 1) * (1 - KIEM.phi_them) ** 2 - 1));
     let tong = 0, dinh = 0, sut = 0; for (const x of lc) { tong += x; dinh = Math.max(dinh, tong); sut = Math.max(sut, dinh - tong); }
     const kiem = [['du_lenh', tc.n >= K.lenh, tc.n], ['du_ngay', now - dau >= KIEM.so_ngay * DAY && c.length > 0, c.length ? (now - dau) / DAY : 0], ['co_lai', tc.n > 1 && tc.tb - 2 * tc.sai > 0, tc.tb - 2 * tc.sai], ['hon_moc', !la_moc && z !== null && z >= KIEM.z, z], ['hai_nua', nua.every(x => x.n >= 10 && x.tb > 0), Math.min(nua[0]!.tb, nua[1]!.tb)], ['khong_nho_may', bo.length >= 10 && tk(bo).tb > 0, tk(bo).tb], ['chiu_phi', tc.n > 1 && them.tb > 0, them.tb]].map(([k, dat, gia_tri]) => ({ ma: k, dat, gia_tri }));
-    return { ma, nhom, la_moc, so_lenh: t.n, dang_giu: a.filter(x => !x.dong_at).length, lai_tb: t.tb, sai: t.sai, thang: t.n ? v.filter(x => x > 0).length / t.n : 0, x2: a.filter(x => x.dinh_x >= 2).length, x5: a.filter(x => x.dinh_x >= 5).length, da_chin: tc.n, sut_max: sut, z, kiem, so_dat: kiem.filter(k => k.dat).length };
+    return { ma, nhom, la_moc, ...(moi.has(ma) && { moi: true, tao_at: moi.get(ma)!.tao_at, tham_so: moi.get(ma)!.P }), so_lenh: t.n, dang_giu: a.filter(x => !x.dong_at).length, lai_tb: t.tb, sai: t.sai, thang: t.n ? v.filter(x => x > 0).length / t.n : 0, x2: a.filter(x => x.dinh_x >= 2).length, x5: a.filter(x => x.dinh_x >= 5).length, da_chin: tc.n, sut_max: sut, z, kiem, so_dat: kiem.filter(k => k.dat).length };
   });
 }
 /** Chỉ những chiến lược diễn đạt trọn vẹn bằng ngưỡng mới chép được sang ngăn ngày. */
-const doiDuoc = (ma: string) => ma !== 'dang_dung' && CHIEN_LUOC.some(c => c.ma === ma && !c.chon && !c.ai);
+const doiDuoc = (db: DB, ma: string) => ma !== 'dang_dung' && dangThi(db).some(c => c.ma === ma && !c.chon && !c.ai);
 /** Quỹ chính chỉ đổi sang chiến lược có lãi và thắng rõ bộ đang dùng trong cùng khoảng thời gian. Ngưỡng cao vì có nhiều chiến lược cùng thi. */
 export function chonThang(db: DB, cfg: Config, now: number): string | null {
   if (!cfg.quy_ao.tu_toi_uu) return null; const b = boLoc(db, now), tu = db.get('SELECT tu_at t FROM bo_loc WHERE id=?', b.id)!.t, bang = bangDau(db, now, tu, DAU.tuoi), cu = bang.find(x => x.ma === 'dang_dung')!; if (cu.so_lenh < DAU.lenh) return null;
-  const hon = (x: Row) => (x.lai_tb - cu.lai_tb) / Math.max(1e-9, Math.hypot(x.sai, cu.sai)), t = bang.filter(x => doiDuoc(x.ma) && x.so_lenh >= DAU.lenh && x.lai_tb > 0 && hon(x) >= DAU.hon).sort((x, y) => hon(y) - hon(x))[0]; if (!t) return null;
+  // Chiến lược sinh sau chỉ được so với bộ đang dùng trong khoảng cùng thi.
+  const hon = (x: Row) => { const c = x.tao_at > tu ? bangDau(db, now, x.tao_at, DAU.tuoi).find(y => y.ma === 'dang_dung')! : cu; return c.so_lenh < DAU.lenh ? 0 : (x.lai_tb - c.lai_tb) / Math.max(1e-9, Math.hypot(x.sai, c.sai)); }, t = bang.filter(x => doiDuoc(db, x.ma) && x.so_lenh >= DAU.lenh && x.lai_tb > 0 && hon(x) >= DAU.hon).sort((x, y) => hon(y) - hon(x))[0]; if (!t) return null;
   const pt = (v: number) => `${(v * 100).toFixed(1)}%`, ly = `Thắng ở Đấu chiến lược (${t.ma}): trung bình ${pt(t.lai_tb)} mỗi lệnh qua ${t.so_lenh} lệnh, bộ cũ ${pt(cu.lai_tb)}`;
-  return db.tx(() => { db.run('UPDATE bo_loc SET den_at=? WHERE id=?', now, b.id); db.insert('bo_loc', { tu_at: now, tham_so: JSON.stringify({ ...BO_LOC_GOC, ...CHIEN_LUOC.find(c => c.ma === t.ma)!.P }), tu_id: b.id, ly_do: ly }); return ly; });
+  return db.tx(() => { db.run('UPDATE bo_loc SET den_at=? WHERE id=?', now, b.id); db.insert('bo_loc', { tu_at: now, tham_so: JSON.stringify({ ...BO_LOC_GOC, ...dangThi(db).find(c => c.ma === t.ma)!.P }), tu_id: b.id, ly_do: ly }); return ly; });
 }

@@ -73,6 +73,7 @@ Trang Quỹ ảo mua bán trên giấy bằng giá thật. Ứng dụng không c
 - **Mua:** ngăn ngày 8% giá trị ngăn mỗi lệnh, tối đa 12 lệnh cùng lúc và 3 lệnh mỗi giờ. Ngăn tuần và tháng 10% mỗi lệnh, tối đa 10 lệnh, chỉ mua sau khi quan sát đủ lâu. Không lệnh nào quá 2% thanh khoản của pool.
 - **Bán:** ngăn ngày chốt 50% ở x2, 30% ở x3, bán sau 12 giờ nếu chưa chốt lần nào. Ngăn tuần chốt ở x2 và x5, chờ tối đa 14 ngày. Ngăn tháng chốt ở x3 và x10, chờ tối đa 30 ngày. Sau hai lần chốt, phần còn lại được giữ tới khi giảm sâu từ đỉnh. Pool còn dưới 1.000 USD thì bán hết theo số tiền thật sự rút được.
 - **Chi phí:** 1% phí và 1% trượt giá mỗi chiều, cộng phần trượt theo độ sâu pool.
+- **Mức chốt là điểm khởi đầu:** mỗi ngày hệ thống dò lại mức chốt, cắt lỗ và thời gian giữ cho cả ba ngăn, đồng thời sinh một chiến lược thử nghiệm mới để thi trên token mới. Các con số ở trên tự đổi khi có bằng chứng.
 - **Tối ưu:** mỗi ngày thử khoảng 300 bộ lọc trên 70% dữ liệu cũ, rồi kiểm chứng bộ tốt nhất trên 30% dữ liệu mới hơn. Chỉ đổi khi lãi trung bình mỗi lệnh hơn rõ so với dao động ngẫu nhiên. Cần ít nhất 200 lượt tìm đã theo dõi đủ 24 giờ. Cỡ lệnh và số lệnh không tự tăng.
 
 Mục tiêu 10 token x5 và vốn x5 mỗi chu kỳ là mức để đo, không phải kết quả được bảo đảm. Kết quả trên giấy thường tốt hơn thật: không tính lệnh thất bại, bot chen lệnh, thuế token hay token chặn bán.

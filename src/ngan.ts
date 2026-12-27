@@ -2,12 +2,12 @@ import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import type { TokenIn } from './core.ts';
 import { dauDai, muonDai } from './dau-loai.ts';
-import { CAC_NGAN, LUAT, MUC_TIEU, type Luat, type Ngan } from './luat.ts';
+import { CAC_NGAN, LUAT, luatCua, MUC_TIEU, type Luat, type Ngan } from './luat.ts';
 import { ghiViec, type HoiRuiRo } from './tac-tu.ts';
 import { boLoc, dotQuy, giaTriNgan, moTheoDoi, mua, type HoiGia } from './quy.ts';
 import { DAY, HOUR, MIN, type Chain } from './util.ts';
 
-export { CAC_NGAN, LUAT, MUC_TIEU, type Luat, type Ngan };
+export { CAC_NGAN, LUAT, luatCua, MUC_TIEU, type Luat, type Ngan };
 /** Ngăn lỗ quá mức này trong 24 giờ thì ngừng mua, để một ngày xấu không ăn hết vốn. */
 export const NGUNG_LO = 0.2;
 
@@ -31,7 +31,7 @@ export function thuNgan(db: DB, cfg: Config, dot: number, ma: Ngan, usd: number,
 }
 export function xemNgan(db: DB, cfg: Config, dot: Row): Row[] {
   const P = boLoc(db, dot.bat_dau).P;
-  const g = giaTriNgan(db, cfg, dot.id); return db.all('SELECT * FROM quy_ngan WHERE dot_id=?', dot.id).map(n => ({ ...n, gia_tri: g[n.ma as Ngan].gia_tri, dang_giu: g[n.ma as Ngan].so, luat: n.ma === 'ngay' ? P : LUAT[n.ma as 'tuan' | 'thang'], muc_tieu_x: MUC_TIEU[n.ma as Ngan],
+  const g = giaTriNgan(db, cfg, dot.id); return db.all('SELECT * FROM quy_ngan WHERE dot_id=?', dot.id).map(n => ({ ...n, gia_tri: g[n.ma as Ngan].gia_tri, dang_giu: g[n.ma as Ngan].so, luat: n.ma === 'ngay' ? P : luatCua(db, n.ma as 'tuan' | 'thang'), muc_tieu_x: MUC_TIEU[n.ma as Ngan],
     ...db.get('SELECT count(*) so_mua, coalesce(sum(dong_at IS NOT NULL),0) so_ban, coalesce(sum(dong_at IS NOT NULL AND lai>0),0) so_thang, coalesce(sum(dat_at IS NOT NULL),0) so_dat FROM quy_vi_the WHERE dot_id=? AND ngan=?', dot.id, n.ma) })).sort((a: Row, b: Row) => CAC_NGAN.indexOf(a.ma) - CAC_NGAN.indexOf(b.ma));
 }
 
@@ -46,7 +46,7 @@ export function docXuHuong(chain: Chain, j: Row, now: number): XuHuong[] {
   }
   return [...out.values()];
 }
-export const DK = { tuan: { tuoi: [1, 45], tk: 30e3, mc: [100e3, 5e6], mua: 100, gio: 2, lan: 3, diem: 60 }, thang: { tuoi: [14, Infinity], tk: 100e3, mc: [300e3, 30e6], mua: 200, gio: 24, lan: 8, diem: 65 } } as const;
+export const DK = { tuan: { tuoi: [1, 45], tk: 30e3, mc: [100e3, 5e6], mua: 100, gio: 2, lan: 3 }, thang: { tuoi: [14, Infinity], tk: 100e3, mc: [300e3, 30e6], mua: 200, gio: 24, lan: 8 } } as const;
 export function hangMuc(x: XuHuong): 'tuan' | 'thang' | null {
   // Giá gần như đứng yên thường là cổ phiếu hoặc đồng ổn định được mã hóa, không phải meme.
   if (Math.abs(x.doi24) < 0.5) return null; const vua = (d: (typeof DK)['tuan' | 'thang']) => x.tuoi_ngay >= d.tuoi[0] && x.tuoi_ngay <= d.tuoi[1] && x.tk >= d.tk && x.von_hoa >= d.mc[0] && x.von_hoa <= d.mc[1];
@@ -85,7 +85,7 @@ export async function sanDai(db: DB, cfg: Config, taoToken: (t: TokenIn) => numb
         db.insert('theo_dau', { token_id: id, ngan, lan_dau: d.lan_dau, lan_cuoi: at, so_lan, gia_dau: d.gia_dau, gia: x.gia, tk_dau: d.tk_dau, thanh_khoan: x.tk, von_hoa: x.von_hoa, tuoi_ngay: x.tuoi_ngay, diem: c.diem, ly_do: JSON.stringify(c.ly_do), trang_thai: d.trang_thai, rui_ro: d.rui_ro, xet_at: d.xet_at }, 'OR REPLACE');
         const u = { ...x, ngan, diem: c.diem, gio: (at - d.lan_dau) / HOUR }; if (muonDai(db, id, u).length) thi.push({ id, u });
         // Đủ thời gian quan sát, đủ người mua, giá và thanh khoản không sụp từ lần thấy đầu.
-        if (so_lan >= k.lan && at - d.lan_dau >= k.gio * HOUR && x.nguoi_mua >= k.mua && c.diem >= k.diem && x.gia >= d.gia_dau * 0.7 && x.tk >= d.tk_dau * 0.8) dat.push({ id, x, ngan, ...c }); else db.run("UPDATE theo_dau SET trang_thai='theo_doi' WHERE token_id=?", id);
+        if (so_lan >= k.lan && at - d.lan_dau >= k.gio * HOUR && x.nguoi_mua >= k.mua && c.diem >= luatCua(db, ngan).diem_min! && x.gia >= d.gia_dau * 0.7 && x.tk >= d.tk_dau * 0.8) dat.push({ id, x, ngan, ...c }); else db.run("UPDATE theo_dau SET trang_thai='theo_doi' WHERE token_id=?", id);
       }
     });
     kq.thi += await vaoThi(db, cfg, chain, thi, hoi, now, xetRuiRo);

@@ -12,8 +12,8 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.8.0';
-const V1 = '1.0.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
+export const BAN = '1.9.0';
+const V1 = '1.0.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
 
@@ -145,11 +145,14 @@ export const THONG_SO: ThongSo[] = [
     ['quy_ky.bat_dau quy_ky.ket_thuc quy_ky.dau quy_ky.cuoi', 'Chu kỳ đo mục tiêu', 'Giá trị quỹ đầu và cuối mỗi chu kỳ.', 'So các chu kỳ để biết quỹ đang tốt lên hay kém đi.', TINH, 'Quỹ ảo', B17],
     ['theo_dau.ngan theo_dau.lan_dau theo_dau.lan_cuoi theo_dau.so_lan theo_dau.gia_dau theo_dau.gia theo_dau.tk_dau theo_dau.thanh_khoan theo_dau.von_hoa theo_dau.tuoi_ngay theo_dau.trang_thai', 'Theo dấu dài hạn', 'Token hợp ngăn nào, thấy từ khi nào, bao nhiêu lần, giá và thanh khoản lúc đầu và hiện tại. Tuổi tính từ lúc tạo pool.', 'Ngăn tuần cần quan sát từ 2 giờ, ngăn tháng từ 24 giờ. Vốn hóa có thể là FDV khi nguồn không cho vốn hóa.', 'GeckoTerminal', 'Quỹ ảo', B17],
     ['theo_dau.diem theo_dau.ly_do tim_token.diem', 'Điểm dấu hiệu', 'Tổng năm dấu hiệu, mỗi dấu hiệu tối đa 20: người mua so với người bán, nhịp giao dịch, thanh khoản so với vốn hóa, độ bền, giá chưa chạy quá xa.', 'Mua từ 60 điểm ở ngăn tuần và 65 điểm ở ngăn tháng. Trọng số là điểm khởi đầu, cần kết quả thật để kiểm chứng.', TINH, 'Quỹ ảo', B17],
-    ['theo_dau.rui_ro theo_dau.xet_at', 'Thẩm định khi theo dấu', 'Kết quả thẩm định hợp đồng gần nhất và lúc xét.', 'Token bị chặn thì không chiến lược dài hạn nào mua. Xét lại sau 24 giờ.', 'GoPlus', 'Quỹ ảo', BAN],
+    ['theo_dau.rui_ro theo_dau.xet_at', 'Thẩm định khi theo dấu', 'Kết quả thẩm định hợp đồng gần nhất và lúc xét.', 'Token bị chặn thì không chiến lược dài hạn nào mua. Xét lại sau 24 giờ.', 'GoPlus', 'Quỹ ảo', B18],
+    ['luat_ngan.ngan luat_ngan.tu_at luat_ngan.den_at luat_ngan.luat luat_ngan.ly_do', 'Luật ngăn tuần và tháng', 'Mức chốt, cắt lỗ, thời gian giữ, điểm mua tối thiểu, thời gian dùng và lý do đổi.', 'Chưa có dòng nào nghĩa là đang dùng luật khởi đầu. Cần 60 token đã theo dõi đủ 5 ngày cho ngăn tuần, 10 ngày cho ngăn tháng.', TINH, 'Quỹ ảo', BAN],
+    ['thach_dau.tao_at thach_dau.ket_at thach_dau.tham_so thach_dau.ly_do', 'Chiến lược tự sinh', 'Lúc sinh, lúc bị loại, các ngưỡng và lý do.', 'Hiện ở Đấu chiến lược với tên Tự sinh số mấy. Thắng rõ thì ngăn ngày chuyển sang dùng.', TINH, 'Quỹ ảo', BAN],
+    ['cl_vi_the.dau_hieu', 'Dấu hiệu lúc mua', 'Điểm, tuổi, vốn hóa, dòng người mua và giá 24 giờ lúc chiến lược dài hạn mua.', 'Dùng để học dấu hiệu nào đi trước token tăng mạnh.', TINH, 'Quỹ ảo', BAN],
     ['cl_vi_the.ma cl_vi_the.tham_so', 'Chiến lược thi đấu', 'Lệnh ảo này thuộc chiến lược nào và dùng ngưỡng nào.', 'Xem bảng ở Quỹ ảo, tab Đấu chiến lược.', TINH, 'Quỹ ảo', B16],
     ['cl_vi_the.mua_at cl_vi_the.gia_mua cl_vi_the.so_luong cl_vi_the.con_lai cl_vi_the.buoc cl_vi_the.dong_at cl_vi_the.ly_do_ban', 'Lệnh thi đấu', 'Lúc mua, giá mua sau phí, lượng còn giữ, mốc đã chốt, lúc bán và lý do.', 'Luật khớp lệnh giống quỹ chính nên so được với nhau.', TINH, 'Quỹ ảo', B16],
     ['cl_vi_the.thu_ve cl_vi_the.dang_co cl_vi_the.dinh_x', 'Kết quả thi đấu', 'Tiền đã thu, tiền thu được nếu bán ngay và đỉnh x.', 'Lãi mỗi lệnh = (đã thu + đang có) / 40 trừ 1. Chỉ tin khi cột Kiểm định đạt đủ bảy điều kiện.', TINH, 'Quỹ ảo', B16],
-    ['cl_vi_the.id cl_vi_the.token_id cl_vi_the.tim_id tac_tu.id tim_token.id tim_token.token_id gia_theo_doi.token_id tim_gia.token_id quy_dot.id quy_ngan.dot_id quy_chuyen.id quy_chuyen.dot_id quy_ky.id quy_ky.dot_id theo_dau.token_id quy_vi_the.id quy_vi_the.dot_id quy_vi_the.tim_id quy_vi_the.token_id quy_vi_the.bo_loc_id quy_khop.id quy_khop.vi_the_id quy_gia_tri.dot_id bo_loc.id', 'Mã nối của quỹ ảo', 'Số nội bộ nối lượt tìm, lệnh, đợt và bộ lọc.', 'Dùng khi tự truy vấn cơ sở dữ liệu.', TINH, 'Dữ liệu lưu', B13],
+    ['cl_vi_the.id cl_vi_the.token_id cl_vi_the.tim_id tac_tu.id tim_token.id tim_token.token_id gia_theo_doi.token_id tim_gia.token_id quy_dot.id quy_ngan.dot_id quy_chuyen.id quy_chuyen.dot_id quy_ky.id quy_ky.dot_id theo_dau.token_id luat_ngan.id thach_dau.id quy_vi_the.id quy_vi_the.dot_id quy_vi_the.tim_id quy_vi_the.token_id quy_vi_the.bo_loc_id quy_khop.id quy_khop.vi_the_id quy_gia_tri.dot_id bo_loc.id', 'Mã nối của quỹ ảo', 'Số nội bộ nối lượt tìm, lệnh, đợt và bộ lọc.', 'Dùng khi tự truy vấn cơ sở dữ liệu.', TINH, 'Dữ liệu lưu', B13],
   ]),
   ...n('Kỹ thuật', [
     ['tokens.id pools.id pools.token_id pool_ref_log.id pool_ref_log.token_id sightings.id sightings.token_id sightings.pool_id chain_events.id chain_events.token_id chain_events.pool_id observations.id observations.token_id observations.pool_id observations.event_id strategies.id config_versions.id calls.id calls.token_id calls.pool_id calls.obs_id call_state.call_id call_windows.call_id milestones.id milestones.call_id milestones.obs_id call_flags.id call_flags.call_id call_flags.obs_id call_flags.event_id outbox.id outbox.call_id source_gaps.id topics.id topics.topic_id candles.pool_id scores.token_id scores.pool_id watchlist.token_id smoke.id', 'Mã liên kết', 'Số thứ tự nội bộ nối các bảng với nhau.', 'Chỉ cần khi ghép các tệp CSV.', TINH, 'CSV'],
@@ -328,7 +331,12 @@ export const CACH_DOC: [string, string][] = [
 
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
-  { ban: BAN, ngay: '2026-12-28', dau: 'aa6f2051da6d', muc: [
+  { ban: BAN, ngay: '2026-12-28', dau: '6e15e569ea4b', muc: [
+    'Mức chốt lời, cắt lỗ và thời gian giữ không còn cố định: mỗi ngày hệ thống tự dò lại cho cả ba ngăn, từ x1.3 đến x50.',
+    'Mỗi ngày tự sinh một chiến lược thử nghiệm từ dữ liệu, cho thi trên token mới, loại cái kém hơn mua bừa. Tối đa 10 cái cùng lúc.',
+    'Đòi bằng chứng cao hơn trước khi đổi luật, vì thử càng nhiều càng dễ gặp kết quả nhờ may.',
+    'Lưu dấu hiệu lúc mua của lệnh dài hạn để học điểm vào.' ] },
+  { ban: B18, ngay: '2026-12-28', dau: 'aa6f2051da6d', muc: [
     '30 chiến lược chạy cùng lúc: 20 trong ngày và 10 dài hạn, mỗi nhóm có mốc so sánh riêng.',
     'Kiểm định bảy điều kiện cho từng chiến lược, để sau một tháng biết kết quả nào đáng tin và kết quả nào nhờ may.',
     'Tải được toàn bộ lệnh thi đấu dạng CSV. Đường giá được giữ 60 ngày thay vì 22 ngày.' ] },
