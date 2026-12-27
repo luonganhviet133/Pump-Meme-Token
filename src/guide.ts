@@ -12,8 +12,8 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.16.0';
-const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B112 = '1.12.0', B113 = '1.13.0', B114 = '1.14.0', B115 = '1.15.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
+export const BAN = '1.17.0';
+const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B112 = '1.12.0', B113 = '1.13.0', B114 = '1.14.0', B115 = '1.15.0', B116 = '1.16.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
 
@@ -145,7 +145,7 @@ export const THONG_SO: ThongSo[] = [
     ['quy_ky.bat_dau quy_ky.ket_thuc quy_ky.dau quy_ky.cuoi', 'Chu kỳ đo mục tiêu', 'Giá trị quỹ đầu và cuối mỗi chu kỳ.', 'So các chu kỳ để biết quỹ đang tốt lên hay kém đi.', TINH, 'Quỹ ảo', B17],
     ['dt_lenh.luat dt_lenh.coin dt_lenh.chieu dt_lenh.kieu dt_lenh.ly_do dt_lenh.tin_at', 'Tín hiệu SMC', 'Bộ luật, coin, chiều 1 là mua và -1 là bán khống, kiểu phá cấu trúc và lý do vào lệnh. BOS là phá thuận xu hướng, CHoCH là phá đảo xu hướng.', 'Biết vì sao có lệnh.', 'Tính từ nến Binance đã đóng', 'Quỹ Day Trade', B112],
     ['dt_lenh.vao dt_lenh.sl dt_lenh.tp dt_lenh.het_cho dt_lenh.giu dt_lenh.so_luong dt_lenh.rui_ro_usd', 'Kế hoạch lệnh', 'Giá chờ khớp, giá cắt lỗ, giá chốt lời, hạn chờ, số giờ giữ tối đa, khối lượng và số tiền mất nếu cắt lỗ.', 'Kiểm tra rủi ro trước khi lệnh khớp.', 'Tính', 'Quỹ Day Trade', B112],
-    ['dt_lenh.cat', 'Mức khóa lãi', 'Giá sẽ đóng lệnh khi quay đầu. Chỉ có khi lệnh đã lãi tới mốc khóa, và chỉ dời theo chiều có lãi.', 'Biết lệnh đang mở đã giữ được bao nhiêu lãi.', 'Tính từ nến 1 phút Binance Futures', 'Quỹ Ăn ngắn', BAN],
+    ['dt_lenh.cat', 'Mức khóa lãi', 'Giá sẽ đóng lệnh khi quay đầu. Chỉ có khi lệnh đã lãi tới mốc khóa, và chỉ dời theo chiều có lãi.', 'Biết lệnh đang mở đã giữ được bao nhiêu lãi.', 'Tính từ nến 1 phút Binance Futures', 'Quỹ Ăn ngắn', B116],
     ['dt_lenh.tt dt_lenh.mo_at dt_lenh.dong_at dt_lenh.gia_dong dt_lenh.ly_do_dong dt_lenh.lai_usd dt_lenh.lai_r dt_lenh.gia_cuoi dt_lenh.cuoi_at dt_lenh.xet_den', 'Kết quả lệnh Day Trade', 'Trạng thái, lúc khớp, lúc đóng, lý do đóng, lãi lỗ sau phí. lai_r là lãi lỗ chia cho số tiền rủi ro.', 'So các bộ luật bằng R trung bình, vì khối lượng mỗi lệnh khác nhau.', 'Nến 15 phút Binance Futures', 'Quỹ Day Trade', B112],
     ['dt_gia_tri.at dt_gia_tri.gia_tri dt_gia_tri.scalp dt_gia_tri.lieu dt_gia_tri.ngan', 'Giá trị các quỹ Day Trade, Scalping và Ăn ngắn', 'Giá trị từng quỹ mỗi 10 phút, gồm lãi lỗ tạm tính của lệnh đang mở.', 'Thấy mức sụt giảm theo thời gian.', 'Tính', 'Quỹ Day Trade', B112],
     ['theo_dau.ngan theo_dau.lan_dau theo_dau.lan_cuoi theo_dau.so_lan theo_dau.gia_dau theo_dau.gia theo_dau.tk_dau theo_dau.thanh_khoan theo_dau.von_hoa theo_dau.tuoi_ngay theo_dau.trang_thai', 'Theo dấu dài hạn', 'Token hợp ngăn nào, thấy từ khi nào, bao nhiêu lần, giá và thanh khoản lúc đầu và hiện tại. Tuổi tính từ lúc tạo pool.', 'Ngăn tuần cần quan sát từ 2 giờ, ngăn tháng từ 24 giờ. Vốn hóa có thể là FDV khi nguồn không cho vốn hóa.', 'GeckoTerminal', 'Quỹ ảo', B17],
@@ -352,6 +352,8 @@ export const CACH_DOC: [string, string][] = [
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
   { ban: BAN, ngay: '2026-12-28', dau: '3655472cc382', muc: [
+    'Quỹ Ăn ngắn có thêm bộ khóa lãi sớm: lãi tới 0,5R là khóa, giá quay đầu 0,2R thì đóng, không giới hạn số lệnh trong ngày.' ] },
+  { ban: B116, ngay: '2026-12-28', dau: '3655472cc382', muc: [
     'Quỹ Ăn ngắn không chốt cố định nữa. Lãi tới 1R thì khóa lãi, giá còn chạy thì mức khóa dời theo, giá quay đầu 0,5R thì đóng.',
     'Thêm bộ khóa lãi từ 2R và giữ qua đêm. Bộ chốt cố định 1R vẫn chạy để so sánh.',
     'Bảng lệnh đang mở ghi mức khóa lãi hiện tại.' ] },

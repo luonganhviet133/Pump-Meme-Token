@@ -39,6 +39,7 @@ export const LUAT_DT: Record<string, { quy: Quy; ten: string; mo_ta: string; L: 
   r1: { quy: 'lieu', ten: 'Khối lệnh có FVG 1 phút, chốt x10', mo_ta: 'Nến 1 phút, thuận xu hướng 1 giờ, chốt lời 10 lần rủi ro', L: { ...R, khung: 1, huong: 60, quet: 0, vung: 'ob_fvg', cho: 30, nua: true, rr: 10 }, lenh: 154, hoc: -0.131, kiem: 0.528 },
   r1_x5: { quy: 'lieu', ten: 'Khối lệnh có FVG 1 phút, chốt x5', mo_ta: 'Như bộ trên, chốt lời 5 lần rủi ro', L: { ...R, khung: 1, huong: 60, quet: 0, vung: 'ob_fvg', cho: 30, nua: true }, lenh: 158, hoc: -0.281, kiem: 0.449 },
   a_keo: { quy: 'ngan', ten: 'Khóa lãi từ 1R, để chạy tiếp', mo_ta: 'Khối lệnh 5 phút, cắt lỗ từ 0,8%. Lãi tới 1R thì khóa lãi, giá quay đầu 0,5R thì đóng. Ngày đã lãi thì không vào thêm', L: { ...N, keo: 0.5 }, lenh: 131, hoc: 0.045, kiem: 0.308 },
+  a_som: { quy: 'ngan', ten: 'Khóa lãi sớm từ 0,5R', mo_ta: 'Như bộ chính, lãi tới 0,5R là khóa, giá quay đầu 0,2R thì đóng, không giới hạn số lệnh trong ngày', L: { ...N, keo: 0.2, keo_tu: 0.5, dung_lai: undefined }, lenh: 171, hoc: -0.084, kiem: 0.173 },
   a_dai: { quy: 'ngan', ten: 'Khóa lãi từ 2R, giữ qua đêm', mo_ta: 'Như bộ chính, khóa lãi khi lãi tới 2R, giữ tối đa 24 giờ, ngày đã lãi vẫn vào tiếp', L: { ...N, rr: 2, keo: 0.5, trong_ngay: false, dung_lai: undefined }, lenh: 199, hoc: 0.118, kiem: 0.38 },
   a1: { quy: 'ngan', ten: 'Ăn 1R, xanh là nghỉ', mo_ta: 'Như bộ chính, chốt hết khi lãi 1R', L: N, lenh: 129, hoc: 0.007, kiem: 0.37 },
   a1_tiep: { quy: 'ngan', ten: 'Ăn 1R, đánh cả ngày', mo_ta: 'Như bộ Ăn 1R, ngày đã lãi vẫn vào tiếp', L: { ...N, dung_lai: undefined }, lenh: 169, hoc: -0.057, kiem: 0.295 },
@@ -85,7 +86,7 @@ export async function chayDay(db: DB, cfg: Config, kho: KhoNen, ng: Nguon, now: 
         if (trong) for (const p of new Set(luat.flatMap(([, x]) => [x.L.khung, x.L.huong]))) nen.set(p, await kho.lay(coin, p, now));
         db.tx(() => {
           for (const d of dang) {
-            const l = d as unknown as Lenh & Row, truoc = l.tt; let den = d.xet_den; for (const b of nho) if (b.t >= den) { buoc(l, b, Q.buoc, LUAT_DT[d.luat]!.L.trong_ngay, LUAT_DT[d.luat]!.L.keo); den = b.t + ms; if (l.tt === 'dong' || l.tt === 'huy') break; }
+            const l = d as unknown as Lenh & Row, truoc = l.tt; let den = d.xet_den; for (const b of nho) if (b.t >= den) { buoc(l, b, Q.buoc, LUAT_DT[d.luat]!.L.trong_ngay, LUAT_DT[d.luat]!.L.keo, LUAT_DT[d.luat]!.L.keo_tu); den = b.t + ms; if (l.tt === 'dong' || l.tt === 'huy') break; }
             if (den === d.xet_den) continue; const u: Row = { tt: l.tt, mo_at: l.mo_at, dong_at: l.dong_at, gia_dong: l.gia_dong, ly_do_dong: l.ly_do_dong, cat: l.cat ?? null, xet_den: den };
             if (l.tt === 'dong') { u.lai_usd = laiPhan(l, GIA) * l.vao * d.so_luong; u.lai_r = u.lai_usd / d.rui_ro_usd; }
             db.update('dt_lenh', d.id, u); if (d.luat !== Q.chinh) continue; const t = `${coin} ${l.chieu > 0 ? 'mua' : 'bán khống'}`, dauTin = `<b>${Q.ten} (ảo)</b>\n`;
