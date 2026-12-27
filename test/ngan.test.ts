@@ -52,7 +52,7 @@ test('theo dấu: mua sau khi quan sát đủ, một lần duy nhất; rủi ro 
   for (const kieu of ['mua', 'rui_ro', 'sup'] as const) {
     const db = new DB(':memory:'), r = new Radar(db, cfg); let t = T0, k = 0;
     for (; k < 10; k++, t += 30 * MIN) { const g = kieu === 'sup' && k > 1 ? 0.5 : 1; await sanDai(db, cfg, x => r.upsertToken(x), async (_, tr) => trang(tr === 1 ? [pool(1, t, { base_token_price_usd: String(g) }, 5)] : []), async (_, ids) => new Map(ids.map(i => [i, { gia: g, tk: 200000 }])), () => t, async () => ({ chan: kieu === 'rui_ro' ? ['Không bán hết được'] : [], luu_y: [] })); }
-    const v = db.all('SELECT * FROM quy_vi_the'), m = db.all('SELECT * FROM tim_token'); assert.equal(v.length, kieu === 'mua' ? 1 : 0, kieu); assert.equal(m.length, kieu === 'sup' ? 0 : 1, kieu);
+    const v = db.all('SELECT * FROM quy_vi_the'), m = db.all('SELECT * FROM tim_token'); assert.equal(v.length, kieu === 'mua' ? 1 : 0, kieu); assert.equal(db.get("SELECT count(*) n FROM cl_vi_the WHERE ma='dai_tat_ca'")!.n, kieu === 'rui_ro' ? 0 : 1, kieu); assert.equal(m.length, kieu === 'sup' ? 0 : 1, kieu);
     if (kieu === 'mua') { assert.equal(v[0]!.ngan, 'tuan'); assert.ok(v[0]!.mua_at >= T0 + 2 * HOUR); assert.ok(m[0]!.diem >= 60); gan(v[0]!.von, 30); khop(db); assert.equal(xemQuy(db, cfg, { tab: 'san' }, t).san.length, 1); }
   }
 });

@@ -7,6 +7,7 @@ import { DEFAULTS } from '../src/config.ts';
 import { seedDemo } from '../src/demo.ts';
 import { dbPath } from '../src/db.ts';
 import { exportRows } from '../src/stats.ts';
+import { CHIEN_LUOC, DAI_HAN } from '../src/dau-loai.ts';
 import { STATES } from '../src/history.ts';
 import { COT_CSV, NANG_CAP, NHAN, THONG_SO, TINH_NANG, chuaGiaiThich, cotDb, dauVanTay, quanTri } from '../src/guide.ts';
 
@@ -23,11 +24,11 @@ test('mọi trang, lệnh, nhóm tin, cờ, sự kiện và trạng thái đều
   const nav = [...app.matchAll(/^P(?:\.([\w-]+)|\['([\w-]+)'\]) = async/gm)].map(m => m[1] ?? m[2]!).sort(); assert.ok(nav.length > 7); assert.deepEqual(ma('trang'), nav, HD);
   assert.deepEqual(ma('lenh'), Object.keys(JSON.parse(read('../package.json')).scripts).sort(), HD);
   assert.deepEqual(ma('tin'), Object.keys(DEFAULTS.canh_bao).filter(k => !['che_do_it_tin', 'toi_da_moi_phut'].includes(k)).sort(), HD);
-  assert.deepEqual(nhan('co'), keys('FLAG'), HD); assert.deepEqual(nhan('su_kien'), keys('EV'), HD); assert.deepEqual(nhan('nguon'), keys('SRC'), HD); assert.deepEqual(nhan('quyet_dinh'), keys('QD'), HD); assert.deepEqual(nhan('chien_luoc'), keys('CL'), HD); assert.deepEqual(nhan('tac_tu'), keys('TT'), HD); assert.deepEqual(nhan('trang_thai_tac_tu'), keys('TS_TT'), HD); assert.deepEqual(nhan('ly_do_ban'), keys('LB'), HD); assert.deepEqual(nhan('ket_qua_tim'), keys('KT'), HD); assert.deepEqual(nhan('ket_qua'), keys('OUT'), HD); assert.deepEqual(nhan('trang_thai_gia'), Object.keys(STATES).sort(), HD);
+  assert.deepEqual(nhan('co'), keys('FLAG'), HD); assert.deepEqual(nhan('su_kien'), keys('EV'), HD); assert.deepEqual(nhan('nguon'), keys('SRC'), HD); assert.deepEqual(nhan('quyet_dinh'), keys('QD'), HD); assert.deepEqual(nhan('chien_luoc'), keys('CL'), HD); assert.deepEqual([...CHIEN_LUOC, ...DAI_HAN].map(c => c.ma).sort(), keys('CL'), HD); assert.deepEqual(nhan('kiem_dinh'), keys('KD'), HD); assert.deepEqual(nhan('tac_tu'), keys('TT'), HD); assert.deepEqual(nhan('trang_thai_tac_tu'), keys('TS_TT'), HD); assert.deepEqual(nhan('ly_do_ban'), keys('LB'), HD); assert.deepEqual(nhan('ket_qua_tim'), keys('KT'), HD); assert.deepEqual(nhan('ket_qua'), keys('OUT'), HD); assert.deepEqual(nhan('trang_thai_gia'), Object.keys(STATES).sort(), HD);
 });
 test('mọi cột trong tệp CSV đều tra được', () => {
   seedDemo(); const db = new DB(dbPath('demo')), thay = new Set<string>(), ten = new Set([...THONG_SO.flatMap(x => x.cot.map(c => c.split('.')[1]!)), ...Object.keys(COT_CSV)]);
-  for (const k of ['token', 'call', 'quan-sat', 'moc', 'thong-ke', 'quy-ao', 'tim-token']) { const r = exportRows(db, DEFAULTS, k, Number(db.setting('demo_now')), 'demo'); assert.ok(r.length, k); Object.keys(r[0]!).forEach(c => thay.add(c)); assert.deepEqual(Object.keys(r[0]!).filter(c => !ten.has(c)), [], `${k}: ${HD}`); }
+  for (const k of ['token', 'call', 'quan-sat', 'moc', 'thong-ke', 'quy-ao', 'tim-token', 'chien-luoc']) { const r = exportRows(db, DEFAULTS, k, Number(db.setting('demo_now')), 'demo'); assert.ok(r.length, k); Object.keys(r[0]!).forEach(c => thay.add(c)); assert.deepEqual(Object.keys(r[0]!).filter(c => !ten.has(c)), [], `${k}: ${HD}`); }
   assert.deepEqual(Object.keys(COT_CSV).filter(c => !thay.has(c)), []); assert.deepEqual(chuaGiaiThich(db), []); db.close();
 });
 test('thêm thông số hoặc tính năng thì phải ghi một bản nâng cấp mới', () => {

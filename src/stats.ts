@@ -93,6 +93,7 @@ export function exportRows(db: DB, cfg: Config, what: string, now: number, kind:
     case 'moc': return db.all(`SELECT m.id, m.call_id, t.chain, t.address, t.symbol, m.metric, m.threshold, m.status, m.reason, c.called_at, m.after_at, m.seen_at, m.confirmed_at, m.x_value, m.gap FROM milestones m JOIN calls c ON c.id=m.call_id JOIN tokens t ON t.id=c.token_id ORDER BY m.id`);
     case 'quy-ao': return db.all('SELECT v.*, t.chain, t.address, t.symbol FROM quy_vi_the v JOIN tokens t ON t.id=v.token_id ORDER BY v.id');
     case 'tim-token': return db.all('SELECT m.*, t.chain, t.address, t.symbol FROM tim_token m JOIN tokens t ON t.id=m.token_id ORDER BY m.id');
+    case 'chien-luoc': return db.all('SELECT v.*, t.chain, t.address, t.symbol FROM cl_vi_the v JOIN tokens t ON t.id=v.token_id ORDER BY v.id');
     case 'thong-ke': return (['price', 'mcap'] as const).flatMap(m => statsTable(db, cfg, m, { kind }, now).map(r => ({ he_so: m === 'price' ? 'x_gia' : 'x_von_hoa', ...r })));
     default: throw new Error('Loại xuất không tồn tại');
   }

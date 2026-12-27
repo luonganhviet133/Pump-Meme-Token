@@ -270,7 +270,7 @@ export function toiUu(db: DB, cfg: Config, ngay: string, now: number, soThu = 30
   });
 }
 export const ngayCua = (t: number, tz: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
-export const donGia = (db: DB, now: number) => db.run('DELETE FROM tim_gia WHERE at<? AND token_id NOT IN (SELECT token_id FROM quy_vi_the WHERE dong_at IS NULL)', now - 22 * DAY).changes;
+export const donGia = (db: DB, now: number) => db.run('DELETE FROM tim_gia WHERE at<? AND token_id NOT IN (SELECT token_id FROM quy_vi_the WHERE dong_at IS NULL)', now - 60 * DAY).changes;
 
 /** Tiến độ của đợt đang chạy. Vốn được so theo đường tăng đều theo cấp số nhân tới mục tiêu. */
 export function chiTieu(db: DB, cfg: Config, now: number): Row | null {

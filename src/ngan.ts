@@ -1,20 +1,13 @@
 import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import type { TokenIn } from './core.ts';
+import { dauDai, muonDai } from './dau-loai.ts';
+import { CAC_NGAN, LUAT, MUC_TIEU, type Luat, type Ngan } from './luat.ts';
 import { ghiViec, type HoiRuiRo } from './tac-tu.ts';
-import { boLoc, dotQuy, giaTriNgan, moTheoDoi, mua, type HoiGia, type ThamSo } from './quy.ts';
+import { boLoc, dotQuy, giaTriNgan, moTheoDoi, mua, type HoiGia } from './quy.ts';
 import { DAY, HOUR, MIN, type Chain } from './util.ts';
 
-/** Quỹ chia ba ngăn. Ngăn ngày kiếm lãi nhanh; lãi đó nuôi ngăn tuần và ngăn tháng, nơi được phép chờ lâu để có x5, x10 hoặc hơn. */
-export type Ngan = 'ngay' | 'tuan' | 'thang';
-export const CAC_NGAN: Ngan[] = ['ngay', 'tuan', 'thang'];
-export const MUC_TIEU: Record<Ngan, number> = { ngay: 2, tuan: 5, thang: 10 };
-export type Luat = Pick<ThamSo, 'cat_lo' | 'chot1_x' | 'chot1_pt' | 'chot2_x' | 'chot2_pt' | 'giam_dinh' | 'giam_dinh2' | 'giu_gio' | 'co_lenh' | 'toi_da_vi_the'> & { moi_ngay?: number; moi_gio?: number };
-/** Luật bán nới dần theo thời hạn: càng định giữ lâu càng chịu được dao động. giu_gio chỉ áp dụng khi lệnh chưa chốt lần nào. */
-export const LUAT: Record<'tuan' | 'thang', Luat> = {
-  tuan: { cat_lo: 0.6, chot1_x: 2, chot1_pt: 0.4, chot2_x: 5, chot2_pt: 0.3, giam_dinh: 0.5, giam_dinh2: 0.65, giu_gio: 336, co_lenh: 0.1, toi_da_vi_the: 10, moi_ngay: 3 },
-  thang: { cat_lo: 0.5, chot1_x: 3, chot1_pt: 0.34, chot2_x: 10, chot2_pt: 0.3, giam_dinh: 0.6, giam_dinh2: 0.7, giu_gio: 720, co_lenh: 0.1, toi_da_vi_the: 10, moi_ngay: 2 },
-};
+export { CAC_NGAN, LUAT, MUC_TIEU, type Luat, type Ngan };
 /** Ngăn lỗ quá mức này trong 24 giờ thì ngừng mua, để một ngày xấu không ăn hết vốn. */
 export const NGUNG_LO = 0.2;
 
@@ -65,24 +58,37 @@ export function chamDiem(x: XuHuong, d: { lan_dau: number }, ngan: 'tuan' | 'tha
   const ly_do = [{ ma: 'nguoi_mua', gia_tri: mb, diem: tl(mb, 0.8, 1.3) }, { ma: 'nhip', gia_tri: nhip, diem: tl(nhip, 0.4, 1.2) }, { ma: 'do_day', gia_tri: day, diem: tl(day, 0.02, 0.1) }, { ma: 'ben', gia_tri: gio, diem: tl(gio, 0, ngan === 'tuan' ? 12 : 72) }, { ma: 'chua_chay', gia_tri: x.doi24, diem: x.doi24 < 0 ? tl(x.doi24, -50, -20) : 20 - tl(x.doi24, 60, 300) }];
   return { diem: ly_do.reduce((s, l) => s + l.diem, 0), ly_do };
 }
+/** Các chiến lược dài hạn chỉ mua token đã qua thẩm định, theo giá vừa hỏi lại. Mỗi lượt thẩm định tối đa 15 token mỗi mạng; phần còn lại chờ lượt sau. */
+async function vaoThi(db: DB, cfg: Config, chain: Chain, ds: { id: number; u: Parameters<typeof dauDai>[3] }[], hoi: HoiGia, now: () => number, xetRuiRo?: HoiRuiRo): Promise<number> {
+  const qua: typeof ds = []; let luot = 15;
+  for (const c of ds.sort((a, b) => b.u.diem - a.u.diem)) {
+    const d = db.get('SELECT rui_ro r, xet_at x FROM theo_dau WHERE token_id=?', c.id)!; let rr = d.r ? JSON.parse(d.r) : null;
+    if (xetRuiRo && cfg.tac_tu.tham_dinh && (d.x == null || now() - d.x > DAY)) { if (luot-- <= 0) continue; rr = await xetRuiRo(chain, c.u.address); if (rr) db.run('UPDATE theo_dau SET rui_ro=?, xet_at=? WHERE token_id=?', JSON.stringify(rr), now(), c.id); }
+    if (!rr?.chan.length) qua.push(c);
+  }
+  if (!qua.length) return 0; const g = await hoi(chain, qua.map(c => c.id)), at = now(); let k = 0;
+  db.tx(() => { for (const c of qua) { const q = g.get(c.id); if (!q || Math.abs(q.gia / c.u.gia - 1) > 0.25) continue; const n = dauDai(db, cfg, c.id, c.u, q.gia, q.tk ?? c.u.tk, at); if (n) moTheoDoi(db, c.id, q.gia, q.tk ?? c.u.tk, at, 30 * DAY); k += n; } }); return k;
+}
 export type LayXuHuong = (chain: Chain, trang: number) => Promise<Row>;
-export async function sanDai(db: DB, cfg: Config, taoToken: (t: TokenIn) => number, lay: LayXuHuong, hoi: HoiGia, now: () => number, xetRuiRo?: HoiRuiRo): Promise<{ xem: number; giu: number; mua: number; loi: string[] }> {
-  const kq = { xem: 0, giu: 0, mua: 0, loi: [] as string[] }; if (!cfg.quy_ao.bat) return kq; let hong: unknown;
+export async function sanDai(db: DB, cfg: Config, taoToken: (t: TokenIn) => number, lay: LayXuHuong, hoi: HoiGia, now: () => number, xetRuiRo?: HoiRuiRo): Promise<{ xem: number; giu: number; mua: number; thi: number; loi: string[] }> {
+  const kq = { xem: 0, giu: 0, mua: 0, thi: 0, loi: [] as string[] }; if (!cfg.quy_ao.bat) return kq; let hong: unknown;
   // Mỗi lượt bắt đầu từ một mạng khác: khi nguồn hết lượt hỏi giữa chừng thì không phải lúc nào cũng thiếu cùng một mạng.
   const mang = (['solana', 'bsc', 'base'] as Chain[]).filter(m => cfg.mang[m]), dau = Math.floor(now() / (30 * MIN)) % Math.max(1, mang.length);
   for (const chain of [...mang.slice(dau), ...mang.slice(0, dau)]) {
     const ds = new Map<string, XuHuong>(); try { for (const tr of [1, 2]) for (const x of docXuHuong(chain, await lay(chain, tr), now())) ds.set(x.address, x); } catch (e) { hong = e; kq.loi.push(chain); if (!ds.size) continue; }
-    const at = now(), dat: { id: number; x: XuHuong; ngan: 'tuan' | 'thang'; diem: number; ly_do: Row[] }[] = []; kq.xem += ds.size;
+    const at = now(), thi: { id: number; u: XuHuong & { ngan: 'tuan' | 'thang'; diem: number; gio: number } }[] = [], dat: { id: number; x: XuHuong; ngan: 'tuan' | 'thang'; diem: number; ly_do: Row[] }[] = []; kq.xem += ds.size;
     db.tx(() => {
       for (const x of ds.values()) {
         const ngan = hangMuc(x); if (!ngan) continue; let id: number; try { id = taoToken({ chain, address: x.address, symbol: x.symbol, name: x.name, source: 'geckoterminal', receivedAt: at }); } catch { continue; } kq.giu++;
         let d = db.get('SELECT * FROM theo_dau WHERE token_id=?', id); if (!d || at - d.lan_cuoi > 2 * DAY) { d = { lan_dau: at, lan_cuoi: 0, so_lan: 0, gia_dau: x.gia, tk_dau: x.tk, trang_thai: 'theo_doi' }; db.run('DELETE FROM theo_dau WHERE token_id=?', id); }
         const c = chamDiem(x, d as { lan_dau: number }, ngan, at), so_lan = d.so_lan + (at - d.lan_cuoi >= 20 * MIN ? 1 : 0), k = DK[ngan];
-        db.insert('theo_dau', { token_id: id, ngan, lan_dau: d.lan_dau, lan_cuoi: at, so_lan, gia_dau: d.gia_dau, gia: x.gia, tk_dau: d.tk_dau, thanh_khoan: x.tk, von_hoa: x.von_hoa, tuoi_ngay: x.tuoi_ngay, diem: c.diem, ly_do: JSON.stringify(c.ly_do), trang_thai: d.trang_thai }, 'OR REPLACE');
+        db.insert('theo_dau', { token_id: id, ngan, lan_dau: d.lan_dau, lan_cuoi: at, so_lan, gia_dau: d.gia_dau, gia: x.gia, tk_dau: d.tk_dau, thanh_khoan: x.tk, von_hoa: x.von_hoa, tuoi_ngay: x.tuoi_ngay, diem: c.diem, ly_do: JSON.stringify(c.ly_do), trang_thai: d.trang_thai, rui_ro: d.rui_ro, xet_at: d.xet_at }, 'OR REPLACE');
+        const u = { ...x, ngan, diem: c.diem, gio: (at - d.lan_dau) / HOUR }; if (muonDai(db, id, u).length) thi.push({ id, u });
         // Đủ thời gian quan sát, đủ người mua, giá và thanh khoản không sụp từ lần thấy đầu.
         if (so_lan >= k.lan && at - d.lan_dau >= k.gio * HOUR && x.nguoi_mua >= k.mua && c.diem >= k.diem && x.gia >= d.gia_dau * 0.7 && x.tk >= d.tk_dau * 0.8) dat.push({ id, x, ngan, ...c }); else db.run("UPDATE theo_dau SET trang_thai='theo_doi' WHERE token_id=?", id);
       }
     });
+    kq.thi += await vaoThi(db, cfg, chain, thi, hoi, now, xetRuiRo);
     for (const c of dat.sort((a, b) => b.diem - a.diem).slice(0, 8)) {
       // Còn chỗ và còn tiền thì mới tốn lượt thẩm định.
       const dot = dotQuy(db, cfg, now()), dia = db.get('SELECT address a FROM tokens WHERE id=?', c.id)!.a, dau = (tt: string) => db.run('UPDATE theo_dau SET trang_thai=? WHERE token_id=?', tt, c.id), thu = mua(db, cfg, dot, c.ngan, null, c.id, c.x.gia, c.x.tk, now()); if (thu !== 'mua') { dau(thu); continue; }
