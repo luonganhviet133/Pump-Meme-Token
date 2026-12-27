@@ -136,7 +136,7 @@ export const NOTES: Record<string, string> = {
   'quy_scalping_rui_ro.toi_da_lenh': 'Số lệnh đang mở và đang chờ cùng lúc',
   'quy_scalping_rui_ro.don_bay_toi_da': 'Tổng giá trị lệnh tối đa bằng mấy lần vốn',
   'quy_scalping_rui_ro.so_coin': 'Số coin lớn được giao dịch, từ 1 đến 10, theo cùng thứ tự với Quỹ Day Trade',
-  'quy_an_ngan': 'Quỹ Ăn ngắn: lệnh ảo chốt lời bằng rủi ro, đóng hết trước nửa đêm. Không có lệnh thật',
+  'quy_an_ngan': 'Quỹ Ăn ngắn: lệnh ảo lãi bằng rủi ro thì khóa lãi, giá quay đầu thì đóng, đóng hết trước nửa đêm. Không có lệnh thật',
   'quy_an_ngan.bat': 'Tắt thì ngừng tìm tín hiệu và ngừng theo dõi lệnh ảo đang mở',
   'quy_an_ngan.von_usd': 'Vốn ảo lúc mở quỹ. Đổi số này không ảnh hưởng quỹ đang chạy',
   'quy_an_ngan.rui_ro_phan_tram': 'Phần trăm vốn mất nếu một lệnh chạm cắt lỗ',
