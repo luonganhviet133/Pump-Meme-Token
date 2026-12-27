@@ -1,0 +1,29 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import { request } from 'node:http';
+import path from 'node:path';
+import { TMP } from './env.ts';
+import { startWeb } from '../src/web.ts';
+import { DB, dbPath } from '../src/db.ts';
+import { seedDemo } from '../src/demo.ts';
+import { backup, restore } from '../src/backup.ts';
+import { CONFIG_PATH, DEFAULTS, loadConfig } from '../src/config.ts';
+
+seedDemo(); const dbs = { live: new DB(dbPath('live')), demo: new DB(dbPath('demo')) }, w = await startWeb(0, m => dbs[m]), U = `http://127.0.0.1:${w.port}`; after(() => w.close());
+const get = async (p: string) => { const r = await fetch(U + p); return { s: r.status, h: r.headers, j: (await r.json()) as any }; }, post = async (p: string, b: unknown) => { const r = await fetch(U + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); return { s: r.status, j: (await r.json()) as any }; };
+const raw = (o: { host?: string; origin?: string; type?: string; method?: string }) => new Promise<number>((ok, no) => { const r = request({ host: '127.0.0.1', port: w.port, path: '/api/watch?mode=live', method: o.method ?? 'POST', headers: { host: o.host ?? `127.0.0.1:${w.port}`, 'content-type': o.type ?? 'application/json', ...(o.origin && { origin: o.origin }) } }, x => { x.resume(); ok(x.statusCode!); }); r.on('error', no); r.end('{"id":1}'); });
+
+test('web chặn tên máy lạ, gọi chéo trang và biểu mẫu thường; có CSP', async () => { assert.equal(await raw({ host: 'evil.example' }), 403); assert.equal(await raw({ origin: 'http://evil.example' }), 403); assert.equal(await raw({ type: 'text/plain' }), 403); assert.equal(await raw({ method: 'DELETE' }), 405); assert.match((await fetch(U)).headers.get('content-security-policy')!, /default-src 'self'/); });
+test('luồng người dùng: tìm token, đọc lý do call, xem đã đạt hay chưa đạt x10/x100/x500, bằng chứng', async () => {
+  const l = (await get('/api/tokens?mode=demo&q=DEMOMEO')).j.rows; assert.equal(l.length, 2); const a = l.find((x: any) => x.chain === 'solana'), d = (await get(`/api/token?mode=demo&id=${a.id}`)).j, c = d.calls[0]; assert.ok(c.reasons.every((r: any) => r.dat)); assert.ok(c.milestones.some((m: any) => m.metric === 'mcap' && m.threshold === 500 && m.status === 'confirmed')); assert.deepEqual(c.windows.map((x: any) => x.win), ['24h', '7d', '30d']); assert.ok(d.events.every((e: any) => e.tx && e.link)); assert.ok(d.pools.length >= 3);
+});
+test('nghiên cứu trả cả nhóm đạt và nhóm đối chứng cùng tầng, kèm phần trăm thiếu', async () => { const r = (await get('/api/research?mode=demo&moc=10&doi_chung=10&cua_so=30d&he_so=mcap')).j; assert.ok(r.dat.length > 0); assert.ok(r.so_sanh.every((x: any) => 'thieu' in x.dat && 'n' in x.doi_chung)); const key = (x: any) => [x.chain, x.launchpad, x.tuan, x.dai_von_hoa].join(); const s = new Set(r.dat.map(key)); assert.ok(r.doi_chung.every((x: any) => s.has(key(x)))); });
+test('xuất CSV gồm cả token thất bại, không có bí mật', async () => { process.env.TELEGRAM_BOT_TOKEN = '123456:BIMATBIMATBIMATBIMATBI'; for (const k of ['token', 'call', 'quan-sat', 'moc', 'thong-ke', 'cau-hinh']) { const r = await fetch(`${U}/export?mode=demo&loai=${k}`), t = await r.text(); assert.equal(r.status, 200, k); assert.doesNotMatch(t, /BIMAT/); if (k === 'call') assert.match(t, /DEMORUT/); } delete process.env.TELEGRAM_BOT_TOKEN; });
+test('lưu cấu hình từ giao diện: sai trọng số bị từ chối, đúng thì vào tệp và tạo phiên bản mới', async () => { const c = structuredClone(DEFAULTS); c.xep_hang.di_ngang.dai_hep = 60; assert.match((await post('/api/config', { cfg: c })).j.errors.join(), /phải bằng 100/); assert.equal(loadConfig().xep_hang.di_ngang.dai_hep, 70); c.xep_hang.di_ngang.gan_dinh = 40; assert.equal((await post('/api/config', { cfg: c })).j.ok, true); assert.equal(loadConfig().xep_hang.di_ngang.dai_hep, 60); assert.notEqual((await get('/api/ranking?mode=live')).j.phien_ban, (await get('/api/ranking?mode=demo')).j.phien_ban); });
+test('nút theo dõi và nhập nến ghi vào cơ sở dữ liệu; dữ liệu mẫu tách khỏi dữ liệu thật', async () => { const id = dbs.demo.get("SELECT id FROM tokens WHERE symbol='DEMOGAP'")!.id; await post('/api/watch?mode=demo', { id, on: true }); assert.ok(dbs.demo.get('SELECT 1 FROM watchlist WHERE token_id=?', id)); const p = dbs.demo.get("SELECT id FROM pools WHERE token_id=? AND kind='amm'", id)!.id; assert.equal((await post('/api/candles?mode=demo', { pool_id: p, unit: 'USD', csv: 'time,open,high,low,close,volume\n2026-06-01,1,2,0.5,1.5,10' })).j.saved, 1); assert.equal(dbs.live.get('SELECT count(*) n FROM tokens')!.n, 0); assert.equal((await post('/api/watch?mode=live', { id: 99999, on: true })).s, 404); });
+test('Topic Rush trên Base trả "không hỗ trợ"; mọi trang dữ liệu mở được khi trống', async () => { assert.equal((await get('/api/topics?mode=live&chain=base')).j.trang_thai, 'khong_ho_tro'); for (const p of ['meta', 'tokens', 'calls', 'alerts', 'ranking', 'momentum', 'topics', 'research', 'stats', 'sources', 'config']) assert.equal((await get(`/api/${p}?mode=live`)).s, 200, p); assert.equal((await get('/api/khong-co')).s, 404); });
+test('sao lưu rồi khôi phục cơ sở dữ liệu và cấu hình; từ chối khi bộ thu thập đang chạy', async () => {
+  const f = path.join(TMP, 'bk.db'); let d = new DB(f); d.setSetting('x', '1'); const dir = await backup(d, 'live', path.join(TMP, 'bk')); assert.deepEqual(readdirSync(dir).sort(), ['cau-hinh.jsonc', 'radar.db', 'thong-tin.json']); d.setSetting('x', '2'); d.setSetting('collector_heartbeat', String(Date.now())); d.close(); assert.throws(() => restore(dir, f), /đang chạy/);
+  d = new DB(f); d.setSetting('collector_heartbeat', '0'); d.close(); const r = restore(dir, f); d = new DB(f); assert.equal(d.setting('x'), '1'); d.close(); assert.ok(existsSync(r.kept!)); assert.ok(existsSync(CONFIG_PATH));
+});

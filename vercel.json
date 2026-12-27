@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo khong can cai",
+  "buildCommand": "node --no-warnings src/dung-web.ts",
+  "outputDirectory": "dist",
+  "rewrites": [{ "source": "/api/:p", "destination": "/api/index?p=:p" }],
+  "headers": [{ "source": "/(.*)", "headers": [
+    { "key": "content-security-policy", "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'" },
+    { "key": "x-content-type-options", "value": "nosniff" }, { "key": "referrer-policy", "value": "no-referrer" }, { "key": "x-robots-tag", "value": "noindex" }
+  ] }]
+}

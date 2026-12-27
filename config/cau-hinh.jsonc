@@ -1,0 +1,171 @@
+// Cấu hình Meme Radar. Sửa tệp này hoặc sửa trong trang Cấu hình; bộ thu thập tự nạp lại.
+// Không đặt API key hay Telegram token ở đây. Chúng nằm trong tệp .env.
+{
+  // Bật/tắt từng nguồn dữ liệu
+  "nguon": {
+    // Sự kiện Pump.fun và PumpSwap đọc từ RPC Solana
+    "pumpfun": true,
+    // Pool CPMM mới từ giao dịch tạo pool trên chuỗi
+    "raydium_cpmm": true,
+    // Pool CLMM từ GeckoTerminal rồi xác minh chủ sở hữu tài khoản. Độ phủ một phần
+    "raydium_clmm": true,
+    // Giá, vốn hóa, thanh khoản, volume của cặp
+    "dexscreener": true,
+    // Binance Meme Rush: mới tạo, sắp chuyển, đã chuyển
+    "memerush": true,
+    // Binance Topic Rush (Solana, BSC)
+    "topicrush": true,
+    // Nến ngày lịch sử
+    "geckoterminal": true
+  },
+  // Bật/tắt từng mạng
+  "mang": {
+    // Có đủ giá, danh sách và sự kiện trên chuỗi
+    "solana": true,
+    // Chỉ có giá và danh sách
+    "bsc": true,
+    // Chỉ có giá và danh sách
+    "base": true
+  },
+  // Phạm vi quét Meme Rush
+  "meme_rush": {
+    // Số giây giữa hai lượt quét đủ các danh sách
+    "chu_ky_giay": 90,
+    // Mã launchpad Solana: 1001 Pump.fun, 1005 Raydium AMM, 1006 CPMM, 1007 CLMM
+    "protocol_solana": [1001,1005,1006,1007],
+    // Mã launchpad BSC: 2001 Four.meme, 2002 Flap
+    "protocol_bsc": [2001,2002],
+    // Mã launchpad Base: 3001 Clanker
+    "protocol_base": [3001]
+  },
+  // Điều kiện tạo call. Đổi giá trị sẽ tạo phiên bản chiến lược mới; call cũ giữ nguyên
+  "phat_hien": {
+    // USD, PHỤ THUỘC MẠNG, cần hiệu chỉnh theo dữ liệu bạn thu được
+    "thanh_khoan_toi_thieu": {"solana":12000,"bsc":12000,"base":12000},
+    // USD
+    "von_hoa_toi_thieu": 15000,
+    // USD
+    "von_hoa_toi_da": 5000000,
+    // Tuổi tính từ lúc tạo; thiếu thì tính từ lúc thấy lần đầu và ghi rõ
+    "tuoi_toi_da_phut": 1440,
+    // Bỏ qua tiêu chí khi đặt 0
+    "holder_toi_thieu": 150,
+    // Tỷ lệ nắm giữ của 10 ví lớn nhất; đặt 100 để bỏ qua
+    "top10_toi_da_phan_tram": 35,
+    // Chỉ xét khi nguồn có trường này
+    "mua_rong_toi_thieu_usd": 0
+  },
+  // Cổng kiểm tra trước khi công nhận mốc
+  "chat_luong": {
+    // Quan sát trễ hơn số giây này bị coi là cũ
+    "du_lieu_cu_giay": 300,
+    // USD, PHỤ THUỘC MẠNG. Dưới mức này mốc nằm ở Chờ xác minh
+    "thanh_khoan_xac_nhan": {"solana":3000,"bsc":3000,"base":3000},
+    // Lệch giá giữa các pool đủ thanh khoản lớn hơn mức này thì chờ xác minh
+    "lech_gia_pool_phan_tram": 50,
+    // Một mẫu tăng quá số lần này so với mẫu trước cần thêm một mẫu xác nhận
+    "nhay_bat_thuong_x": 100,
+    // Cung suy ra (vốn hóa / giá) lệch quá mức này so với lúc call thì mốc vốn hóa chờ xác minh
+    "doi_cung_phan_tram": 5,
+    // Thanh khoản dưới mức này (USD) là một điều kiện của mất thanh khoản
+    "mat_thanh_khoan_usd": 500,
+    // Và giảm ít nhất bấy nhiêu % so với lúc call, ở hai mẫu liên tiếp
+    "mat_thanh_khoan_phan_tram": 90
+  },
+  // Chọn pool tham chiếu: thanh khoản đáng tin cao nhất, hòa thì theo địa chỉ
+  "chon_pool": {
+    // USD
+    "thanh_khoan_toi_thieu": 1000,
+    // Pool mới phải sâu hơn pool hiện tại từng này lần mới đổi
+    "ty_le_doi_pool": 1.2
+  },
+  // Mốc nhân kể từ call
+  "moc": {
+    // Có thể thêm 1.1, 1.25, 1.5, 1.75, 20, 30, 75
+    "danh_sach": [2,5,10,25,50,100,200,500],
+    // Gửi tin cho x giá
+    "gui_theo_gia": true,
+    // Gửi tin cho x vốn hóa
+    "gui_theo_von_hoa": true,
+    // USD. Call có vốn hóa gốc thấp hơn không xét mốc vốn hóa
+    "von_hoa_goc_toi_thieu": 1000
+  },
+  // Mức sụt giảm để gắn cờ và báo
+  "sut_giam": {
+    // So với giá lúc call
+    "tu_call_phan_tram": [50,80],
+    // So với đỉnh giá sau call
+    "tu_dinh_phan_tram": [50,80]
+  },
+  // Thời hạn và tần suất lấy mẫu theo tuổi call
+  "theo_doi": {
+    // Tối thiểu 30 để đủ cửa sổ 30 ngày
+    "so_ngay": 30,
+    // Giây giữa hai mẫu khi call dưới 1 giờ. Nhỏ hơn thì ít sót đỉnh nhưng tốn hạn mức
+    "mau_duoi_1_gio_giay": 60,
+    // Giây giữa hai mẫu khi call từ 1 đến 24 giờ
+    "mau_duoi_24_gio_giay": 300,
+    // Giây giữa hai mẫu khi call từ 1 đến 7 ngày
+    "mau_duoi_7_ngay_giay": 1800,
+    // Giây giữa hai mẫu khi call trên 7 ngày
+    "mau_con_lai_giay": 7200,
+    // Từ 0 đến 1. Dưới mức này không kết luận là không đạt
+    "do_phu_toi_thieu": 0.7,
+    // Số ngày giữ mẫu giá và giao dịch của token chưa có call, không được theo dõi. Mỗi ngày tốn khoảng 0,6 GB
+    "giu_du_lieu_tho_ngay": 3
+  },
+  // Theo dõi ví
+  "vi": {
+    // Giao dịch từ mức này (USD) được ghi là cá voi. PHỤ THUỘC MẠNG
+    "ca_voi_usd": 2000,
+    // Số token Pump đang theo dõi được nghe từng giao dịch. Tăng khi có RPC riêng
+    "so_pool_nghe_truc_tiep": 8,
+    // Chu kỳ kiểm tra số dư ví tạo của token đang theo dõi
+    "chu_ky_so_du_dev_phut": 15
+  },
+  // Nhóm tin Telegram. Tắt nhóm không ảnh hưởng dữ liệu trên web
+  "canh_bao": {
+    // Tin khi có call mới
+    "call_moi": true,
+    // Tin khi đạt mốc x
+    "moc_x": true,
+    // Tin khi giảm tới mức cấu hình
+    "sut_giam": true,
+    // Tin khi pool mất thanh khoản
+    "mat_thanh_khoan": true,
+    // Tin khi ví dev bán, chuyển hoặc giảm số dư
+    "vi_dev": true,
+    // Tin khi có giao dịch từ mức cá voi
+    "ca_voi": false,
+    // Tin khi nhận hoặc phân phối phí
+    "phi": false,
+    // Tin cho mỗi token vừa tạo. Rất nhiều tin
+    "token_moi": false,
+    // Tin khi token chuyển sang DEX
+    "chuyen_dex": false,
+    // Chỉ gửi x10 trở lên, sụt mạnh nhất, mất thanh khoản và thay đổi ví dev
+    "che_do_it_tin": false,
+    // Giới hạn số tin mỗi phút
+    "toi_da_moi_phut": 15
+  },
+  // Trọng số ba bảng. Mỗi bảng phải có tổng đúng 100
+  "xep_hang": {
+    "dong_luong": {"tang_7n":45,"giao_dich":30,"dai_hep":0,"gan_dinh":25,"bien_dong":0},
+    "di_ngang": {"tang_7n":0,"giao_dich":0,"dai_hep":70,"gan_dinh":30,"bien_dong":0},
+    "bien_dong": {"tang_7n":0,"giao_dich":30,"dai_hep":0,"gan_dinh":0,"bien_dong":70}
+  },
+  // Sao lưu tự động vào data/backups
+  "sao_luu": {
+    // Bật thì bộ thu thập tự sao lưu theo chu kỳ
+    "tu_dong": true,
+    // Số giờ giữa hai lần tự sao lưu
+    "moi_gio": 24,
+    // Số bản tự động được giữ; bản cũ hơn bị xóa. Bản bạn tự tạo không bị xóa. Mỗi bản nặng gần bằng cơ sở dữ liệu
+    "giu_ban": 3
+  },
+  // Cách hiển thị
+  "hien_thi": {
+    // Dữ liệu luôn lưu UTC; đây chỉ là múi giờ hiển thị
+    "mui_gio": "Asia/Bangkok"
+  }
+}
