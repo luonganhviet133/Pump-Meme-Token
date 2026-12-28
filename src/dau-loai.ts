@@ -2,6 +2,7 @@ import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { BO_LOC_GOC, boLoc, chayLenh, khopBan, khopMua, phiCua, quaLoc, xetBan, type ThamSo, type ViThe } from './quy.ts';
 import { LUAT, luatCua, type Luat } from './luat.ts';
+import { gopSau, layVao, sauBan, THEO_SAU, thuCach } from './gong.ts';
 import type { XuHuong } from './ngan.ts';
 import { DAY, HOUR } from './util.ts';
 
@@ -106,7 +107,7 @@ export function dauSmc(db: DB, cfg: Config, tokenId: number, gia: number, tk: nu
   for (const c of SMC_MEME) {
     if (CHOT_SMC[c.ma] && !db.setting(`smc_bat_${c.ma}`)) db.setSetting(`smc_bat_${c.ma}`, String(at));
     const s = tinMeme(d, c.L); if (!s || s.i !== d.length - 3) continue; const P = luatSmc(c, s.sl, gia, tk, cfg, at);
-    vao(db, cfg, c.ma, P, { token_id: tokenId, tim_id: t.id, gia, thanh_khoan: tk }, at, cfg.quy_ao.smc_von_lenh); if (c.ma === chinh) ra = { tim_id: t.id as number, P };
+    vao(db, cfg, c.ma, P, { token_id: tokenId, tim_id: t.id, gia, thanh_khoan: tk }, at, cfg.quy_ao.smc_von_lenh); db.run('UPDATE gia_theo_doi SET den_at=max(den_at,?) WHERE token_id=?', at + THEO_SAU + DAY, tokenId); if (c.ma === chinh) ra = { tim_id: t.id as number, P };
   }
   return ra;
 }
@@ -132,10 +133,10 @@ export const DOI_SMC = { ngay: 7, lenh: 30, t: 2.5 };
 /** Tổng kết ngày vừa xong, mỗi ngày một lần, và đổi bộ của ngăn ngày khi có bộ hơn rõ. Người dùng đã tự chọn bộ thì chỉ tổng kết. */
 export function tongKetSmc(db: DB, cfg: Config, now: number): string | null {
   const nay = ngayChu(now - HOUR / 3); if (db.setting('smc_tong_ket') === nay) return null; const qua = ngayChu(now - HOUR / 3 - DAY), x = xemSmc(db, cfg, now), ds = x.bo as Row[], dung = ds.find(b => b.ma === x.dung) ?? ds[0]!, cua = (b: Row) => b.ngay.find((v: Row) => v.ngay === qua) as Row | undefined; db.setSetting('smc_tong_ket', nay);
-  const co = ds.filter(cua).sort((a, b) => cua(b)!.lai - cua(a)!.lai); if (!co.length) return null; const u = (v: number) => `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(2)} USD`, c = cua(dung); let doi = '';
+  const co = ds.filter(cua).sort((a, b) => cua(b)!.lai - cua(a)!.lai); if (!co.length) return null; const u = (v: number) => `${v < 0 ? '-' : '+'}${Math.abs(v).toFixed(2)} USD`, c = cua(dung), cat = (dung.lenh as Row[]).filter(v => ngayChu(v.mua_at) === qua && v.dong_at && v.lai <= 0 && v.sau), som = cat.length ? ` Trong ${cat.length} lệnh lỗ, ${cat.filter(v => v.sau.ket === 'cat_som').length} lệnh có lúc hồi về giá mua sau khi bán.` : ''; let doi = '';
   const hon = db.setting('smc_chon') || !cfg.quy_ao.tu_toi_uu ? undefined : ds.filter(b => b.ma !== dung.ma && b.so_sanh.n >= DOI_SMC.ngay && b.sau.n >= DOI_SMC.lenh && b.sau.tb > 0 && b.so_sanh.t >= DOI_SMC.t).sort((a, b) => b.so_sanh.t - a.so_sanh.t)[0];
   if (hon) { db.setSetting('smc_tu_chon', hon.ma); doi = ` Ngăn ngày chuyển sang ${TEN_SMC[hon.ma]}, hơn trung bình ${u(hon.so_sanh.tb)} mỗi ngày.`; }
-  return `SMC ngày ${qua.split('-').reverse().join('/')}: ${TEN_SMC[dung.ma]} ${c ? `${u(c.lai)} qua ${c.n} lệnh` : 'không có lệnh'}. Tốt nhất ${TEN_SMC[co[0]!.ma]} ${u(cua(co[0]!)!.lai)}, kém nhất ${TEN_SMC[co.at(-1)!.ma]} ${u(cua(co.at(-1)!)!.lai)}.${doi}`;
+  return `SMC ngày ${qua.split('-').reverse().join('/')}: ${TEN_SMC[dung.ma]} ${c ? `${u(c.lai)} qua ${c.n} lệnh` : 'không có lệnh'}. Tốt nhất ${TEN_SMC[co[0]!.ma]} ${u(cua(co[0]!)!.lai)}, kém nhất ${TEN_SMC[co.at(-1)!.ma]} ${u(cua(co.at(-1)!)!.lai)}.${som}${doi}`;
 }
 /** Chia lệnh theo từng yếu tố để thấy lãi lỗ đến từ đâu. */
 function phanTich(a: Row[], co: number): Row[] {
@@ -144,10 +145,10 @@ function phanTich(a: Row[], co: number): Row[] {
   const YEU: [string, (v: Row) => string][] = [['ly_do', v => (v.dong_at ? v.ly_do_ban : 'dang_giu')], ['gio', v => ['0 đến 6 giờ', '6 đến 12 giờ', '12 đến 18 giờ', '18 đến 24 giờ'][gio(v)]!], ['chain', v => v.chain], ['tk', v => khoang(v.tk ?? 0, [[20000, 'dưới $20K'], [40000, '$20K đến $40K'], [60000, '$40K đến $60K'], [Infinity, 'từ $60K']])], ['cho', v => khoang(v.cho / HOUR, [[3, '2 đến 3 giờ'], [6, '3 đến 6 giờ'], [Infinity, 'từ 6 giờ']])], ['cat', v => khoang(1 - v.cat, [[0.3, 'dưới 30%'], [0.5, '30% đến 50%'], [Infinity, 'từ 50%']])]];
   return YEU.flatMap(([yeu, f]) => { const m = new Map<string, Row[]>(); for (const v of a) { const k = f(v); (m.get(k) ?? m.set(k, []).get(k)!).push(v); } return [...m].map(([ten, x]) => ({ yeu, ten, n: x.length, thang: x.filter(v => v.lai > 0).length, lai: co * x.reduce((s, v) => s + v.lai, 0) })).sort((x, y) => THU.indexOf(x.ten) - THU.indexOf(y.ten) || y.n - x.n); });
 }
-/** Đường giá của các token có lệnh gần đây, rút gọn nhưng giữ đúng điểm mua và điểm bán. Dạng [giờ đầu, phút, giá, phút, giá...]. */
+/** Đường giá tới 7 ngày sau lệnh cuối của các token có lệnh gần đây, rút gọn nhưng giữ đúng điểm mua và điểm bán. Dạng [giờ đầu, phút, giá, phút, giá...]. */
 function duongGia(db: DB, lenh: Row[]): Record<string, number[]> {
   const giu = new Map<number, Set<number>>(); for (const v of [...lenh].sort((a, b) => b.mua_at - a.mua_at)) { if (!giu.has(v.token_id)) { if (giu.size >= 60) continue; giu.set(v.token_id, new Set()); } giu.get(v.token_id)!.add(v.mua_at); if (v.dong_at) giu.get(v.token_id)!.add(v.dong_at); }
-  return Object.fromEntries([...giu].map(([id, moc]) => { const cuoi = ngayMoi(Math.max(...moc) - 1) + HOUR / 2, d = db.all('SELECT at, gia FROM tim_gia WHERE token_id=? AND at BETWEEN ? AND ? ORDER BY at', id, Math.min(...moc) - 4 * HOUR, cuoi), b = Math.max(1, Math.ceil(d.length / 60)), t0 = d[0]?.at ?? 0; return [id, [t0, ...d.filter((x, i) => i % b === 0 || i === d.length - 1 || moc.has(x.at)).flatMap(x => [Math.round((x.at - t0) / 6e3) / 10, Number(x.gia.toPrecision(4))])]]; }));
+  return Object.fromEntries([...giu].map(([id, moc]) => { const het = ngayMoi(Math.max(...moc) - 1) + HOUR / 2, cuoi = Math.max(...moc) + THEO_SAU, d = db.all('SELECT at, gia FROM tim_gia WHERE token_id=? AND at BETWEEN ? AND ? ORDER BY at', id, Math.min(...moc) - 4 * HOUR, cuoi), k = d.findIndex(x => x.at > het), n1 = k < 0 ? d.length : k, b1 = Math.max(1, Math.ceil(n1 / 60)), b2 = Math.max(1, Math.ceil((d.length - n1) / 60)), t0 = d[0]?.at ?? 0; return [id, [t0, ...d.filter((x, i) => i % (i < n1 ? b1 : b2) === 0 || i === d.length - 1 || moc.has(x.at)).flatMap(x => [Math.round((x.at - t0) / 6e3) / 10, Number(x.gia.toPrecision(4))])]]; }));
 }
 /** Lúc luật được chốt. Lệnh trước mốc này nằm trong dữ liệu đã dùng để chọn luật nên đẹp hơn thực tế; chỉ lệnh sau mốc mới là bằng chứng. */
 const CHOT = Date.UTC(2026, 11, 28, 17);
@@ -167,11 +168,17 @@ export function xemSmc(db: DB, cfg: Config, now: number): Row {
     const { ma, tham_so, ve, tim_at, ...o } = v; if (v.mua_at < noi[ma]!) continue; lenh[ma]!.push({ ...o, cho: v.mua_at - tim_at, cat: JSON.parse(tham_so).cat_lo, lai: ve - 1, that: true });
   }
   const tb = (a: Row[]) => (a.length ? a.reduce((s, x) => s + Math.min(9, x.lai), 0) / a.length : null), gon = (a: Row[]) => ({ n: a.length, tb: tb(a), thang: a.filter(x => x.lai > 0).length });
+  // Giá vẫn được đo sau khi bán, nên mỗi lệnh có thêm phần "nếu giữ tiếp" và được thử lại với các cách thoát khác.
+  const duong = new Map<number, Float64Array>(), docD = (id: number) => duong.get(id) ?? duong.set(id, Float64Array.from(db.all('SELECT at, gia, thanh_khoan tk FROM tim_gia WHERE token_id=? ORDER BY at', id).flatMap(x => [x.at, x.gia, x.tk ?? 0]))).get(id)!, thu: Record<string, Row[]> = {};
+  for (const c of ds) {
+    const a = lenh[c.ma]!.sort((x, y) => y.mua_at - x.mua_at).slice(0, 200), vs = a.flatMap(v => { const w = layVao(docD(v.token_id), v.mua_at); if (!w) return []; if (v.dong_at) v.sau = sauBan(w, v.dong_at, v.lai, p, co, now); return [{ khoa: `${c.ma}|${v.token_id}|${v.mua_at}`, v: w, P: { ...luatSmc(c, 0, w.gia, w.tk, cfg, v.mua_at), cat_lo: v.cat } }]; });
+    thu[c.ma] = thuCach(vs, p, co, now);
+  }
   const nay = ngayChu(now), dung = boChinh(db), so = Object.fromEntries(ds.map(c => [c.ma, soNgay(lenh[c.ma]!, cfg.quy_ao.smc_von_ngay, co)]));
   return { hom_nay: nay, von_ngay: cfg.quy_ao.smc_von_ngay, von_lenh: co, dung, tu_chon: !db.setting('smc_chon'), can: DOI_SMC, duong: duongGia(db, Object.values(lenh).flat()), bo: ds.map(c => {
     const a = lenh[c.ma]!.sort((x, y) => y.mua_at - x.mua_at), sau = a.filter(x => x.mua_at >= CHOT_SMC[c.ma]!), v = a.filter(x => !x.bo), lai = v.filter(x => x.lai > 0), lo = v.filter(x => x.lai <= 0), cong = (y: Row[]) => y.reduce((s, x) => s + x.lai, 0);
     return { ma: c.ma, tk: c.L.tk ?? TK_SMC, chot: CHOT_SMC[c.ma], P: { chot1_x: c.P.chot1_x, chot1_pt: c.P.chot1_pt, chot2_x: c.P.chot2_x }, tat: gon(a), bo_nhat: tb([...a].sort((x, y) => y.lai - x.lai).slice(1)), sau: gon(sau), ...so[c.ma]!, so_sanh: hieuNgay(so[c.ma]!.ngay, so[dung]?.ngay ?? [], nay),
-      chi_so: { tb_lai: lai.length ? cong(lai) / lai.length : null, tb_lo: lo.length ? cong(lo) / lo.length : null, he_so: lo.length && cong(lo) ? cong(lai) / -cong(lo) : null, giu: v.length ? v.reduce((s, x) => s + (x.dong_at ?? now) - x.mua_at, 0) / v.length : null }, phan_tich: phanTich(v, co), lenh: a.slice(0, 200) };
+      chi_so: { tb_lai: lai.length ? cong(lai) / lai.length : null, tb_lo: lo.length ? cong(lo) / lo.length : null, he_so: lo.length && cong(lo) ? cong(lai) / -cong(lo) : null, giu: v.length ? v.reduce((s, x) => s + (x.dong_at ?? now) - x.mua_at, 0) / v.length : null }, phan_tich: phanTich(v, co), sau_ban: gopSau(a), thu: thu[c.ma], lenh: a.slice(0, 200) };
   }) };
 }
 const SAN = new Set(SAN_X.map(c => c.ma)), nhomCua = (ma: string) => (SAN.has(ma) ? 'san' : DAI.has(ma) ? 'dai' : 'ngay');
