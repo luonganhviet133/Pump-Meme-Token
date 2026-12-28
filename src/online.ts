@@ -14,7 +14,7 @@ export function banChup(db: DB, cfg: Config, now: number): Row {
   const q: Row = {}, gon = (o: Row, k: string, n: number) => ({ ...o, ...(o[k] && { [k]: o[k].slice(0, n) }) }), thua = (a: Row[], n: number) => { const b = Math.max(1, Math.ceil(a.length / n)); return a.filter((_, i) => i % b === 0 || i === a.length - 1); };
   const t = xemQuy(db, cfg, { tab: 'tong-quan' }, now); if (t.duong) t.duong = thua(t.duong, 400); q['tong-quan'] = t;
   q.lenh = gon(xemQuy(db, cfg, { tab: 'lenh' }, now), 'lenh', 80); for (const l of ['dat', 'x5', 'lo', 'tat']) q[`tim:${l}`] = gon(xemQuy(db, cfg, { tab: 'tim', loc: l }, now), 'tim', 60);
-  q.san = xemQuy(db, cfg, { tab: 'san' }, now); q.dau = xemQuy(db, cfg, { tab: 'dau' }, now); q.loc = xemQuy(db, cfg, { tab: 'loc' }, now); q['tac-tu'] = { ...xemQuy(db, cfg, { tab: 'tac-tu' }, now), tac_tu: xemTacTu(db, cfg, now) }; return { at: now, tz: cfg.hien_thi.mui_gio, quy: q, day: xemDay(db, cfg, now) };
+  q.san = xemQuy(db, cfg, { tab: 'san' }, now); q.dau = xemQuy(db, cfg, { tab: 'dau' }, now); q.smc = xemQuy(db, cfg, { tab: 'smc' }, now); q.loc = xemQuy(db, cfg, { tab: 'loc' }, now); q['tac-tu'] = { ...xemQuy(db, cfg, { tab: 'tac-tu' }, now), tac_tu: xemTacTu(db, cfg, now) }; return { at: now, tz: cfg.hien_thi.mui_gio, quy: q, day: xemDay(db, cfg, now) };
 }
 /** Gửi bản chụp lên website; trả về số KB, hoặc null khi chưa thiết lập. */
 export async function dayLen(db: DB, cfg: Config, now: number, goc = process.env.ONLINE_URL, khoa = process.env.ONLINE_KEY): Promise<number | null> {

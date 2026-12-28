@@ -1,6 +1,6 @@
 import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
-import { BO_LOC_GOC, boLoc, khopBan, khopMua, phiCua, quaLoc, xetBan, type ThamSo, type ViThe } from './quy.ts';
+import { BO_LOC_GOC, boLoc, chayLenh, khopBan, khopMua, phiCua, quaLoc, xetBan, type ThamSo, type ViThe } from './quy.ts';
 import { LUAT, luatCua, type Luat } from './luat.ts';
 import type { XuHuong } from './ngan.ts';
 import { DAY, HOUR } from './util.ts';
@@ -63,10 +63,12 @@ export const SAN_X: (ChienLuoc & { sau?: (x: number, day: number) => boolean })[
   { ma: 'san_hoi_sinh', P: GIU, sau: (x, day) => day <= 0.3 && x >= 1 },
 ];
 /** Vào lệnh kiểu SMC trên giá đã ghi của token mới: không mua lúc tìm thấy mà chờ, rồi mua khi giá phá đỉnh gần nhất sau khi tạo đáy cao hơn đáy trước.
- *  z: giá đổi chiều quá bao nhiêu phần thì tính là một đỉnh hoặc đáy. day: đòi đáy cao hơn. cho: số giờ chờ. cat: cắt lỗ dưới đáy vừa tạo. */
-type LuatMeme = { z: number; day: boolean; cho: number; cat: boolean };
+ *  tk: thanh khoản tối thiểu lúc mua. z: giá đổi chiều quá bao nhiêu phần thì tính là một đỉnh hoặc đáy. day: đòi đáy cao hơn. cho: số giờ chờ. cat: cắt lỗ dưới đáy vừa tạo. */
+type LuatMeme = { z: number; day: boolean; cho: number; cat: boolean; tk?: number };
 const SMC_P: Partial<ThamSo> = { chot1_x: 2, chot1_pt: 0.3, chot2_x: 5, chot2_pt: 0.3, giam_dinh: 0.5, giam_dinh2: 0.65, giu_gio: 1e6 };
 export const SMC_MEME: { ma: string; L: LuatMeme; P: Partial<ThamSo> }[] = [
+  // Bộ của ngăn ngày. Pool dày là điều kiện duy nhất làm tốt hơn ở cả sáu kiểu vào lệnh đã thử.
+  { ma: 'smc_day_tk', L: { z: 0.2, day: true, cho: 2, cat: true, tk: 20000 }, P: SMC_P },
   { ma: 'smc_2h', L: { z: 0.2, day: true, cho: 2, cat: true }, P: SMC_P },
   { ma: 'smc_1h', L: { z: 0.2, day: true, cho: 1, cat: true }, P: SMC_P },
   { ma: 'smc_song_lon', L: { z: 0.3, day: true, cho: 1, cat: true }, P: SMC_P },
@@ -81,7 +83,7 @@ export function tinMeme(d: ArrayLike<number>, L: LuatMeme): { i: number; sl: num
   for (let i = 3; i < d.length; i += 3) {
     const g = d[i + 1]!; if (dir >= 0) { if (g > hi) hi = g; else if (g < hi * (1 - L.z)) { dinh = hi; dir = -1; lo = g; } }
     if (dir <= 0) { if (g < lo) lo = g; else if (g > lo * (1 + L.z)) { truoc = day; day = lo; dir = 1; hi = g; } }
-    if (dinh && day && g > dinh && (!L.day || (truoc && day > truoc)) && d[i + 2]! >= TK_SMC && d[i]! - d[0]! >= L.cho * HOUR) return { i, sl: day * 0.97 };
+    if (dinh && day && g > dinh && (!L.day || (truoc && day > truoc)) && d[i + 2]! >= (L.tk ?? TK_SMC) && d[i]! - d[0]! >= L.cho * HOUR) return { i, sl: day * 0.97 };
   }
   return null;
 }
@@ -89,11 +91,31 @@ export function tinMeme(d: ArrayLike<number>, L: LuatMeme): { i: number; sl: num
 export function dauSmc(db: DB, cfg: Config, tokenId: number, gia: number, tk: number, at: number): { tim_id: number; P: ThamSo } | null {
   const t = tk >= TK_SMC ? db.get("SELECT id, tim_at, EXISTS(SELECT 1 FROM tim_token c WHERE c.token_id=m.token_id AND c.quyet_dinh='rui_ro') chan FROM tim_token m WHERE m.token_id=? AND m.ngan='ngay' ORDER BY m.id LIMIT 1", tokenId) : null; if (!t || t.chan) return null;
   const d = db.all('SELECT at, gia, thanh_khoan tk FROM tim_gia WHERE token_id=? AND at>=? ORDER BY at', tokenId, t.tim_at).flatMap(x => [x.at, x.gia, x.tk ?? 0]); let ra = null; if (d.at(-3) !== at) return null;
+  if (!db.setting('smc_tu')) db.setSetting('smc_tu', String(at));
   for (const c of SMC_MEME) {
     const s = tinMeme(d, c.L); if (!s || s.i !== d.length - 3) continue; const P = { ...BO_LOC_GOC, ...c.P }; if (c.L.cat) P.cat_lo = s.sl / khopMua(CO, gia, tk, phiCua(cfg)).gia;
     vao(db, cfg, c.ma, P, { token_id: tokenId, tim_id: t.id, gia, thanh_khoan: tk }, at); if (c.ma === SMC_MEME[0]!.ma) ra = { tim_id: t.id as number, P };
   }
   return ra;
+}
+/** Lúc luật được chốt. Lệnh trước mốc này nằm trong dữ liệu đã dùng để chọn luật nên đẹp hơn thực tế; chỉ lệnh sau mốc mới là bằng chứng. */
+export const CHOT_SMC: Record<string, number> = { smc_day_tk: Date.UTC(2026, 11, 28, 9), smc_2h: Date.UTC(2026, 11, 28, 7, 20) };
+/** Từng lệnh của hai bộ SMC chính: phần trước khi app chạy luật này được tính lại trên giá đã ghi, phần sau lấy từ sổ thi đấu. */
+export function xemSmc(db: DB, cfg: Config, now: number): Row {
+  const p = phiCua(cfg), noi = Number(db.setting('smc_tu') ?? now), ten = 't.symbol, t.chain, t.address', ds = SMC_MEME.filter(c => CHOT_SMC[c.ma]), lenh: Record<string, Row[]> = Object.fromEntries(ds.map(c => [c.ma, []]));
+  const ms = db.all(`SELECT m.token_id, m.tim_at, ${ten} FROM tim_token m JOIN tokens t ON t.id=m.token_id WHERE m.ngan='ngay' AND m.tim_at<? AND m.id=(SELECT min(x.id) FROM tim_token x WHERE x.token_id=m.token_id AND x.ngan='ngay') AND NOT EXISTS(SELECT 1 FROM tim_token c WHERE c.token_id=m.token_id AND c.quyet_dinh='rui_ro')`, noi);
+  for (const { tim_at, ...m } of ms) {
+    const d = Float64Array.from(db.all('SELECT at, gia, thanh_khoan tk FROM tim_gia WHERE token_id=? AND at>=? ORDER BY at', m.token_id, tim_at).flatMap(x => [x.at, x.gia, x.tk ?? 0])); if (d.length < 9) continue;
+    for (const c of ds) {
+      const s = tinMeme(d, c.L); if (!s || d[s.i]! >= noi) continue; const at = d[s.i]!, gia = d[s.i + 1]!, tk = d[s.i + 2]!, cat = s.sl / khopMua(CO, gia, tk, p).gia, x = chayLenh({ gia, thanh_khoan: tk, tim_at: at, duong: d }, { ...BO_LOC_GOC, ...c.P, cat_lo: cat }, p);
+      lenh[c.ma]!.push({ ...m, mua_at: at, cho: at - tim_at, tk, cat, dinh_x: x.x, lai: x.r - 1, dong_at: x.dong_at, ly_do_ban: x.ly_do, that: false });
+    }
+  }
+  for (const v of db.all(`SELECT v.ma, v.token_id, v.mua_at, v.dong_at, v.ly_do_ban, v.dinh_x, v.tham_so, v.thu_ve+v.dang_co ve, m.tim_at, (SELECT g.thanh_khoan FROM tim_gia g WHERE g.token_id=v.token_id AND g.at=v.mua_at) tk, ${ten} FROM cl_vi_the v JOIN tokens t ON t.id=v.token_id JOIN tim_token m ON m.id=v.tim_id WHERE v.ma IN (${ds.map(() => '?').join()}) AND v.mua_at>=?`, ...ds.map(c => c.ma), noi)) {
+    const { ma, tham_so, ve, tim_at, ...o } = v; lenh[ma]!.push({ ...o, cho: v.mua_at - tim_at, cat: JSON.parse(tham_so).cat_lo, lai: ve / CO - 1, that: true });
+  }
+  const tb = (a: Row[]) => (a.length ? a.reduce((s, x) => s + Math.min(9, x.lai), 0) / a.length : null), gon = (a: Row[]) => ({ n: a.length, tb: tb(a), thang: a.filter(x => x.lai > 0).length });
+  return { bo: ds.map(c => { const a = lenh[c.ma]!.sort((x, y) => y.mua_at - x.mua_at), sau = a.filter(x => x.mua_at >= CHOT_SMC[c.ma]!); return { ma: c.ma, chot: CHOT_SMC[c.ma], tat: gon(a), bo_nhat: tb([...a].sort((x, y) => y.lai - x.lai).slice(1)), sau: gon(sau), lenh: a.slice(0, 150) }; }) };
 }
 const SAN = new Set(SAN_X.map(c => c.ma)), nhomCua = (ma: string) => (SAN.has(ma) ? 'san' : DAI.has(ma) ? 'dai' : 'ngay');
 /** Hai chiến lược này luôn đi theo luật đang dùng của ngăn. */

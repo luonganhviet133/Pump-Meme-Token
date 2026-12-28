@@ -1,7 +1,7 @@
 import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { credibleLiquidity, fetchTokens } from './adapters/dex.ts';
-import { bangDau, dauGia, dauSmc, doDuoi, dauMua, taoThachDau } from './dau-loai.ts';
+import { bangDau, dauGia, dauSmc, doDuoi, dauMua, taoThachDau, xemSmc } from './dau-loai.ts';
 import { CAC_NGAN, LUAT, luatCua, moNgan, MUC_TIEU, NGUNG_LO, thuNgan, xemDau, xemNgan, type Luat, type Ngan } from './ngan.ts';
 import { ghiViec, type HoiRuiRo } from './tac-tu.ts';
 import { DAY, HOUR, MIN, normAddr, type Chain } from './util.ts';
@@ -158,6 +158,7 @@ export function nhanTim(db: DB, cfg: Config, uv: Row[], g: Gia, at: number): { t
   return kq;
 }
 const tenToken = (db: DB, id: number): string => db.get('SELECT symbol s, address a FROM tokens WHERE id=?', id)!.s || `token ${id}`;
+export const RUI_RO = 0.025;
 /** Dùng chung cho cả ba ngăn. Không có `timId` thì chỉ hỏi xem còn mua được không. */
 export function mua(db: DB, cfg: Config, dot: Row | null, ngan: Ngan, timId: number | null, tokenId: number, gia: number, tk: number, at: number, P?: ThamSo): string {
   if (!dot) return 'het_tien'; const b = boLoc(db, at), L: Luat = ngan === 'ngay' ? b.P : luatCua(db, ngan), dem = (ms: number) => db.get('SELECT count(*) n FROM quy_vi_the WHERE dot_id=? AND ngan=? AND mua_at>?', dot.id, ngan, at - ms)!.n;
@@ -166,7 +167,8 @@ export function mua(db: DB, cfg: Config, dot: Row | null, ngan: Ngan, timId: num
   const n = giaTriNgan(db, cfg, dot.id)[ngan]; if (n.so >= L.toi_da_vi_the) return 'du_vi_the';
   if (L.moi_gio && dem(HOUR) >= L.moi_gio) return 'du_lenh_gio'; if (L.moi_ngay && dem(DAY) >= L.moi_ngay) return 'du_lenh_ngay';
   if (-db.get('SELECT coalesce(sum(lai),0) l FROM quy_vi_the WHERE dot_id=? AND ngan=? AND dong_at>?', dot.id, ngan, at - DAY)!.l > n.gia_tri * NGUNG_LO) return 'ngan_tam_nghi';
-  const co = Math.min(n.gia_tri * L.co_lenh, tk * 0.02, n.tien_mat); if (co < 5) return 'het_tien'; if (timId === null) return 'mua';
+  // Điểm cắt lỗ càng xa thì mua càng ít, để lệnh chạm cắt lỗ chỉ mất khoảng RUI_RO giá trị ngăn.
+  const co = Math.min(n.gia_tri * (P ? Math.min(L.co_lenh, RUI_RO / Math.max(0.05, 1 - P.cat_lo)) : L.co_lenh), tk * 0.02, n.tien_mat); if (co < 5) return 'het_tien'; if (timId === null) return 'mua';
   const k = khopMua(co, gia, tk, phiCua(cfg)), id = db.insert('quy_vi_the', { dot_id: dot.id, tim_id: timId, token_id: tokenId, bo_loc_id: b.id, ngan, luat: P ? JSON.stringify(P) : ngan === 'ngay' ? null : JSON.stringify(L), mua_at: at, gia_mua: k.gia, von: co, so_luong: k.sl, con_lai: k.sl, muc_tieu_x: MUC_TIEU[ngan], dinh_x: gia / k.gia, dinh_at: at, buoc: 0, thu_ve: 0 }).id;
   db.insert('quy_khop', { vi_the_id: id, at, loai: 'mua', gia_tt: gia, gia_khop: k.gia, so_luong: k.sl, usd: co, phi: k.phi, ly_do: P ? 'tin_smc' : 'dat_bo_loc' }); db.run('UPDATE quy_dot SET tien_mat=tien_mat-? WHERE id=?', co, dot.id); db.run('UPDATE quy_ngan SET tien_mat=tien_mat-? WHERE dot_id=? AND ma=?', co, dot.id, ngan);
   ghiViec(db, 'giao_dich', `Mua ảo ${tenToken(db, tokenId)} ${co.toFixed(2)} USD, ngăn ${{ ngay: 'ngày', tuan: 'tuần', thang: 'tháng' }[ngan]}`, at); return 'mua';
@@ -230,11 +232,11 @@ export function docMau(db: DB, now: number, ngay = 14): Mau[] {
   return rs.map(r => { let d = m.get(r.token_id); if (!d) { d = Float64Array.from(db.all('SELECT at, gia, thanh_khoan FROM tim_gia WHERE token_id=? AND at<=? ORDER BY at', r.token_id, now).flatMap(x => [x.at, x.gia, x.thanh_khoan ?? 0])); m.set(r.token_id, d); } return { ...r, duong: d }; });
 }
 /** Một lệnh chạy trên đường giá đã ghi: chỉ nhìn giá sau lúc mua. */
-export function chayLenh(m: { gia: number; thanh_khoan: number; tim_at: number; duong: Float64Array }, P: ThamSo | Luat, p: Phi, han = Infinity): { r: number; at: number; x: number } {
-  const k = khopMua(40, m.gia, m.thanh_khoan, p), v: ViThe = { gia: k.gia, sl: k.sl, con: k.sl, dinh: m.gia / k.gia, buoc: 0, mua_at: m.tim_at }; let thu = 0, cuoi = { gia: m.gia, thanh_khoan: m.thanh_khoan };
+export function chayLenh(m: { gia: number; thanh_khoan: number; tim_at: number; duong: Float64Array }, P: ThamSo | Luat, p: Phi, han = Infinity): { r: number; at: number; x: number; dong_at: number | null; ly_do: string | null } {
+  const k = khopMua(40, m.gia, m.thanh_khoan, p), v: ViThe = { gia: k.gia, sl: k.sl, con: k.sl, dinh: m.gia / k.gia, buoc: 0, mua_at: m.tim_at }; let thu = 0, cuoi = { gia: m.gia, thanh_khoan: m.thanh_khoan }, dong_at: number | null = null, ly_do: string | null = null;
   const D = m.duong;
-  for (let i = 0; i < D.length && v.con; i += 3) { const at = D[i]!, gia = D[i + 1]!, tk = D[i + 2]!; if (at <= m.tim_at) continue; if (at >= han) break; cuoi = { gia, thanh_khoan: tk }; for (const l of xetBan(v, gia, tk, at, P)) thu += khopBan(l.sl, l.gia, tk, p).usd; }
-  if (v.con) thu += khopBan(v.con, cuoi.gia, cuoi.thanh_khoan, p).usd; return { r: thu / 40, at: m.tim_at, x: v.dinh };
+  for (let i = 0; i < D.length && v.con; i += 3) { const at = D[i]!, gia = D[i + 1]!, tk = D[i + 2]!; if (at <= m.tim_at) continue; if (at >= han) break; cuoi = { gia, thanh_khoan: tk }; for (const l of xetBan(v, gia, tk, at, P)) { thu += khopBan(l.sl, l.gia, tk, p).usd; if (l.het) { dong_at = at; ly_do = l.ly_do; } } }
+  if (v.con) thu += khopBan(v.con, cuoi.gia, cuoi.thanh_khoan, p).usd; return { r: thu / 40, at: m.tim_at, x: v.dinh, dong_at, ly_do };
 }
 /** Kết quả của từng lệnh nếu bộ lọc này được dùng: số nhân vốn sau phí. Mỗi token chỉ mua một lần. */
 export function thuLai(ms: Mau[], P: ThamSo, p: Phi, han = Infinity): { r: number; at: number; x: number }[] {
@@ -328,6 +330,11 @@ export function xemQuy(db: DB, cfg: Config, q: { tab?: string | null; loc?: stri
     out.san_sang = { co: db.get('SELECT count(*) n FROM tim_token WHERE ngan=\'ngay\' AND tim_at<=? AND tim_at>?', now - DAY, now - 14 * DAY)!.n, can: TOI_THIEU.mau };
   } else if (q.tab === 'san') {
     out.san = xemDau(db);
+  } else if (q.tab === 'smc') {
+    out.smc = xemSmc(db, cfg, now);
+    // Ngăn nghỉ khi lỗ 24 giờ qua vượt trần: tìm lúc đủ lệnh lỗ cũ ra khỏi cửa sổ.
+    const gt = giaTriNgan(db, cfg, d.id).ngay.gia_tri * NGUNG_LO, lo = db.all("SELECT lai, dong_at FROM quy_vi_the WHERE dot_id=? AND ngan='ngay' AND dong_at>? ORDER BY dong_at", d.id, now - DAY); let t = -lo.reduce((s, v) => s + v.lai, 0); out.nghi_toi = null;
+    for (const v of lo) { if (t <= gt) break; t += v.lai; out.nghi_toi = v.dong_at + DAY; }
   } else if (q.tab === 'dau') {
     out.bang = bangDau(db, now); out.duoi = doDuoi(db, cfg, now); out.tu = db.get('SELECT min(mua_at) a FROM cl_vi_the')!.a;
   } else if (q.tab !== 'tac-tu') {

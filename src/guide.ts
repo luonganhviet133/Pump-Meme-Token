@@ -12,8 +12,8 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.19.0';
-const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B112 = '1.12.0', B113 = '1.13.0', B114 = '1.14.0', B115 = '1.15.0', B116 = '1.16.0', B117 = '1.17.0', B118 = '1.18.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
+export const BAN = '1.20.0';
+const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B112 = '1.12.0', B113 = '1.13.0', B114 = '1.14.0', B115 = '1.15.0', B116 = '1.16.0', B117 = '1.17.0', B118 = '1.18.0', B119 = '1.19.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
 
@@ -209,8 +209,9 @@ export const NHAN: { nhom: string; ma: string; muc: Nhan[] }[] = [
     ['giao_dich', 'Giao dịch ảo', 'Mua, chốt lời, cắt lỗ trên giấy.'], ['giam_sat', 'Giám sát', 'Báo khi hết token mới, giá cũ, nguồn lỗi hoặc quỹ lỗ hơn 40%.'], ['toi_uu', 'Tối ưu bộ lọc', 'Mỗi ngày thử bộ lọc khác và đổi khi có bộ thắng rõ.'], ['bao_cao', 'Báo cáo', 'Mỗi ngày so quỹ với chỉ tiêu và ghi kịp hay chậm.'] ] },
   { nhom: 'Chiến lược thi đấu', ma: 'chien_luoc', muc: [
     ['dang_dung', 'Đang dùng', 'Bộ lọc của ngăn ngày.'],
-    ['smc_2h', 'SMC chờ 2 giờ', 'Mua khi giá tạo đáy cao hơn rồi phá đỉnh, sau ít nhất 2 giờ. Cắt lỗ dưới đáy. Ngăn ngày đang dùng luật này.'],
-    ['smc_1h', 'SMC chờ 1 giờ', 'Như trên nhưng chỉ chờ 1 giờ.'],
+    ['smc_day_tk', 'SMC pool dày', 'Chờ 2 giờ, thanh khoản từ 20.000 USD, giá tạo đáy cao hơn rồi phá đỉnh mới mua, cắt lỗ dưới đáy. Ngăn ngày đang dùng luật này.'],
+    ['smc_2h', 'SMC chờ 2 giờ', 'Như SMC pool dày nhưng chỉ cần thanh khoản từ 8.000 USD.'],
+    ['smc_1h', 'SMC chờ 1 giờ', 'Như SMC chờ 2 giờ nhưng chỉ chờ 1 giờ.'],
     ['smc_song_lon', 'SMC sóng lớn', 'Chỉ tính đỉnh và đáy khi giá đổi chiều quá 30%.'],
     ['smc_pha_dinh', 'Phá đỉnh', 'Phá đỉnh gần nhất sau 2 giờ, không đòi đáy cao hơn.'],
     ['smc_khong_cat', 'SMC không cắt lỗ', 'Vào như SMC chờ 2 giờ nhưng không cắt lỗ.'],
@@ -314,8 +315,10 @@ export const TINH_NANG: TinhNang[] = [
   t('nen', 'quan_tri_xa', 'Quản trị từ website', 'Nhận khóa AI, Telegram, RPC đã mã hóa từ website mỗi 30 giây, kiểm tra rồi lưu vào .env.', 'Vào website, mở Quản trị, nhập mật khẩu website rồi điền khóa. Máy phải đang chạy.', B111),
   t('nen', 'online', 'Website online', 'Gửi bản chụp quỹ ảo lên Vercel mỗi 2 phút để xem từ xa.', 'Máy tắt thì website giữ số liệu cũ và báo bộ thu thập không chạy.', B14),
   t('nen', 'san_dai', 'Theo dấu dài hạn', 'Mỗi 30 phút đọc danh sách token giao dịch nhiều, chấm điểm và mua ảo cho ngăn tuần và tháng.', 'Quỹ ảo, tab Theo dấu dài hạn. Cần bật nguồn GeckoTerminal.', B17),
-  t('nen', 'dau_loai', 'Đấu chiến lược', 'Chạy song song 48 cách mua bán ảo, kiểm định từng cách và chọn cách thắng cho ngăn ngày.', 'Quỹ ảo, tab Đấu chiến lược. Tắt tự đổi ở quy_ao.tu_toi_uu.', B16),
-  t('nen', 'vao_smc', 'Vào lệnh kiểu SMC trên token mới', 'Không mua lúc vừa tìm thấy. Chờ 2 giờ, thanh khoản còn từ 8.000 USD, giá tạo đáy cao hơn rồi phá đỉnh gần nhất mới mua, cắt lỗ dưới đáy đó.', 'Tắt ở quy_ao.vao_smc để quay lại cách mua ngay theo bộ lọc.', BAN),
+  t('nen', 'dau_loai', 'Đấu chiến lược', 'Chạy song song 49 cách mua bán ảo, kiểm định từng cách và chọn cách thắng cho ngăn ngày.', 'Quỹ ảo, tab Đấu chiến lược. Tắt tự đổi ở quy_ao.tu_toi_uu.', B16),
+  t('nen', 'vao_smc', 'Vào lệnh kiểu SMC trên token mới', 'Không mua lúc vừa tìm thấy. Chờ 2 giờ, thanh khoản còn từ 20.000 USD, giá tạo đáy cao hơn rồi phá đỉnh gần nhất mới mua, cắt lỗ dưới đáy đó.', 'Tắt ở quy_ao.vao_smc để quay lại cách mua ngay theo bộ lọc.', B119),
+  t('nen', 'bang_smc', 'Bảng lệnh SMC', 'Từng lệnh của hai bộ SMC: chờ bao lâu, thanh khoản, mức cắt lỗ, đỉnh, lý do bán và lãi. Tách riêng kết quả sau khi chốt luật.', 'Quỹ ảo, tab Lệnh SMC. Chỉ phần sau khi chốt luật mới là bằng chứng.', BAN),
+  t('nen', 'co_lenh_rui_ro', 'Cỡ lệnh theo rủi ro', 'Điểm cắt lỗ càng xa thì mua càng ít, để mỗi lệnh chạm cắt lỗ mất khoảng 2,5% ngăn ngày.', 'Giá có thể nhảy qua mức cắt nên lỗ thật có lúc lớn hơn.', BAN),
   t('nen', 'don_dep', 'Dọn dữ liệu', 'Xóa mẫu cũ của token không có call và không được theo dõi.', 'Số ngày giữ ở theo_doi.giu_du_lieu_tho_ngay. Dữ liệu của call được giữ.'),
   t('lenh', 'start', 'npm start', 'Chạy web và bộ thu thập.', 'Bình thường không cần: bấm đúp biểu tượng Meme Radar rồi dùng trang Điều khiển.'),
   t('lenh', 'demo', 'npm run demo', 'Xem dữ liệu mẫu, không gọi mạng.', 'Dừng bản đang chạy trước.'),
@@ -358,7 +361,10 @@ export const CACH_DOC: [string, string][] = [
 
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
-  { ban: BAN, ngay: '2026-12-28', dau: '6743cb8beccd', muc: [
+  { ban: BAN, ngay: '2026-12-28', dau: '47a83ce48928', muc: [
+    'Thêm tab Lệnh SMC trong Quỹ ảo: xem từng lệnh, kết quả khi bỏ lệnh lãi nhất và kết quả sau khi chốt luật.',
+    'Ngăn ngày chỉ mua khi pool còn từ 20.000 USD. Điểm cắt lỗ càng xa thì mua càng ít.' ] },
+  { ban: B119, ngay: '2026-12-28', dau: '6743cb8beccd', muc: [
     'Ngăn ngày không mua token ngay lúc tìm thấy nữa. Chờ 2 giờ, giá tạo đáy cao hơn và phá đỉnh thì mới mua, cắt lỗ dưới đáy đó.',
     'Thêm 6 chiến lược kiểu SMC vào Đấu chiến lược, gồm bản không cắt lỗ và bản ăn ngắn để so sánh.' ] },
   { ban: B118, ngay: '2026-12-28', dau: '3655472cc382', muc: [
