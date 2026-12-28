@@ -34,10 +34,10 @@ test('lệnh ngày chốt x2 rồi x3: lãi nuôi hai ngăn dài, tổng lãi gh
   const db = new DB(':memory:'), id = tk(db); nhanTim(db, cfg, [{ token_id: id, chain: 'solana', giai_doan: 'da_chuyen', gia: 1, von_hoa: 30000, thanh_khoan: 15000, volume: 6e4, holder: 200, top10: 10, dev_pct: 0, tuoi_phut: 10, bac: 2 }], new Map([[id, { gia: 1, tk: 15000 }]]), T0); khop(db); gan(ng(db, 'ngay').tien_mat, 460);
   for (const [i, x] of [1.5, 2.2, 3.5, 6, 2].entries()) { ghiGia(db, cfg, id, x, 15000, T0 + (i + 1) * MIN); khop(db); } const v = db.get('SELECT * FROM quy_vi_the')!; assert.equal(v.ly_do_ban, 'giam_tu_dinh'); gan(ng(db, 'ngay').lai_chot, v.lai); assert.ok(v.lai > 0); gan(ng(db, 'tuan').nhan, v.lai * 0.3, 1e-6); assert.equal(v.muc_tieu_x, 2); assert.ok(v.dat_at);
 });
-test('ngăn lỗ nặng trong 24 giờ thì tạm nghỉ, ngăn khác vẫn mua; token đang giữ không mua chồng', () => {
+test('ngăn lỗ nặng vẫn mua tiếp để gom dữ liệu; token đang giữ không mua chồng', () => {
   const db = new DB(':memory:'), d = dotQuy(db, cfg, T0)!, a = tk(db), b = tk(db), tim = db.insert('tim_token', { token_id: a, bo_loc_id: 0, tim_at: T0, bac: 0, gia: 1, dat: 1, ly_do: '[]', muc_tieu_x: 5, quyet_dinh: 'mua', x_nay: 1, dinh_x: 1, day_x: 1, mau: 1 }).id;
   assert.equal(mua(db, cfg, d, 'tuan', tim, a, 1, 1e5, T0), 'mua'); gan(ng(db, 'tuan').tien_mat, 270); khop(db); assert.equal(mua(db, cfg, d, 'ngay', tim, a, 1, 1e5, T0), 'da_mua_trong_dot'); const v = db.get('SELECT * FROM quy_vi_the')!; assert.deepEqual(JSON.parse(v.luat), LUAT.tuan);
-  db.run('UPDATE quy_vi_the SET dong_at=?, lai=-90', T0 + MIN); assert.equal(mua(db, cfg, d, 'tuan', null, b, 1, 1e5, T0 + HOUR), 'ngan_tam_nghi'); assert.equal(mua(db, cfg, d, 'ngay', null, b, 1, 1e5, T0 + HOUR), 'mua'); assert.equal(mua(db, cfg, d, 'tuan', null, b, 1, 1e5, T0 + 2 * DAY), 'mua');
+  db.run('UPDATE quy_vi_the SET dong_at=?, lai=-90', T0 + MIN); assert.equal(mua(db, cfg, d, 'tuan', null, b, 1, 1e5, T0 + HOUR), 'mua'); assert.equal(mua(db, cfg, d, 'ngay', null, b, 1, 1e5, T0 + HOUR), 'mua'); assert.equal(mua(db, cfg, d, 'tuan', null, b, 1, 1e5, T0 + 2 * DAY), 'mua');
 });
 test('lệnh dài hạn chịu được dao động mà lệnh ngày phải bán', () => {
   const db = new DB(':memory:'), d = dotQuy(db, cfg, T0)!, a = tk(db), tim = db.insert('tim_token', { token_id: a, bo_loc_id: 0, ngan: 'thang', tim_at: T0, bac: 0, gia: 1, dat: 1, ly_do: '[]', muc_tieu_x: 10, quyet_dinh: 'mua', x_nay: 1, dinh_x: 1, day_x: 1, mau: 1 }).id;

@@ -8,8 +8,6 @@ import { boLoc, dotQuy, giaTriNgan, moTheoDoi, mua, type HoiGia } from './quy.ts
 import { DAY, HOUR, MIN, type Chain } from './util.ts';
 
 export { CAC_NGAN, LUAT, luatCua, MUC_TIEU, type Luat, type Ngan };
-/** Ngăn lỗ quá mức này trong 24 giờ thì ngừng mua, để một ngày xấu không ăn hết vốn. */
-export const NGUNG_LO = 0.2;
 
 // ---- Tiền của từng ngăn ----
 export function moNgan(db: DB, cfg: Config, d: Row): void {

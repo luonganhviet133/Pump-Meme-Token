@@ -152,7 +152,8 @@ CREATE TABLE dt_gia_tri(at INTEGER PRIMARY KEY, gia_tri REAL NOT NULL);`, `
 ALTER TABLE dt_gia_tri ADD COLUMN scalp REAL;`, `
 ALTER TABLE dt_gia_tri ADD COLUMN lieu REAL;`, `
 ALTER TABLE dt_gia_tri ADD COLUMN ngan REAL;`, `
-ALTER TABLE dt_lenh ADD COLUMN cat REAL;`];
+ALTER TABLE dt_lenh ADD COLUMN cat REAL;`, `
+ALTER TABLE cl_vi_the ADD COLUMN von REAL NOT NULL DEFAULT 40;`];
 
 export class DB {
   sql: DatabaseSync;

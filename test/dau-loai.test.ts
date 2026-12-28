@@ -5,7 +5,7 @@ import { DB, type Row } from '../src/db.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { DAY, HOUR, MIN } from '../src/util.ts';
 import { BO_LOC_GOC, boLoc, ghiGia, RUI_RO, nhanTim, tim, xemQuy } from '../src/quy.ts';
-import { bangDau, chonThang, CHIEN_LUOC, DAI_HAN, dauAi, dauDai, DAU, doDuoi, KIEM, muonDai, SAN_X, SMC_MEME, tinMeme, xemSmc } from '../src/dau-loai.ts';
+import { bangDau, chonThang, CHIEN_LUOC, DAI_HAN, dauAi, dauDai, DAU, doDuoi, KIEM, muonDai, SAN_X, SMC_MEME, soNgay, tinMeme, xemSmc } from '../src/dau-loai.ts';
 
 const T0 = Date.UTC(2026, 11, 28), cfg = structuredClone(DEFAULTS); let so = 0;
 const tk = (db: DB) => { const a = `Dau${++so}`; return db.insert('tokens', { chain: 'solana', address: a, addr_key: a, symbol: a, stage: 'da_chuyen', created_at: T0 - 10 * MIN, first_seen_at: T0 }).id; };
@@ -29,7 +29,7 @@ test('token ngoài bộ lọc chính cũng được thẩm định trước khi 
 test('cùng một đường giá, mỗi chiến lược bán theo luật của mình và mức lãi được tính sau phí', () => {
   const db = new DB(':memory:'), a = tk(db); xet(db, a); for (const [i, x] of [1.6, 1.0].entries()) ghiGia(db, cfg, a, 0.001 * x, 15000, T0 + (i + 1) * MIN);
   const v = (m: string) => db.get('SELECT * FROM cl_vi_the WHERE ma=? AND token_id=?', m, a)!; assert.equal(v('chot_nhanh').ly_do_ban, 'giam_tu_dinh'); assert.ok(v('chot_nhanh').thu_ve > 40); assert.equal(v('cho_x5').dong_at, null); assert.ok(v('cho_x5').dang_co < 40);
-  const b = bangDau(db, T0 + HOUR); assert.equal(b.length, CHIEN_LUOC.length + SMC_MEME.length + DAI_HAN.length + SAN_X.length); assert.ok(b.find(x => x.ma === 'chot_nhanh')!.lai_tb > 0); assert.ok(b.find(x => x.ma === 'cho_x5')!.lai_tb < 0); assert.equal(xemQuy(db, cfg, { tab: 'dau' }, T0 + HOUR).bang.length, 52);
+  const b = bangDau(db, T0 + HOUR); assert.equal(b.length, CHIEN_LUOC.length + SMC_MEME.length + DAI_HAN.length + SAN_X.length); assert.ok(b.find(x => x.ma === 'chot_nhanh')!.lai_tb > 0); assert.ok(b.find(x => x.ma === 'cho_x5')!.lai_tb < 0); assert.equal(xemQuy(db, cfg, { tab: 'dau' }, T0 + HOUR).bang.length, 55);
   ghiGia(db, cfg, a, 0.001, 50, T0 + 3 * MIN); assert.equal(v('cho_x5').ly_do_ban, 'mat_thanh_khoan');
 });
 test('AI chọn: chỉ mua khi điểm cao hơn trung vị của ít nhất 10 lần chấm trước', () => {
@@ -84,12 +84,19 @@ test('bảng lệnh SMC: phần tính lại và phần theo dõi trực tiếp r
   const c = structuredClone(cfg); c.quy_ao.vao_smc = true; const db = new DB(':memory:'), a = tk(db), song = [0.5, 0.7, 0.55, 0.65, 0.9, 1.4, 0.8, 0.5]; nhanTim(db, c, [uv(a)], new Map([[a, { gia: 0.001, tk: 15000 }]]), T0);
   song.forEach((x, i) => ghiGia(db, c, a, 0.001 * x, 45000, T0 + (i + 1) * 30 * MIN)); const now = T0 + 5 * HOUR, bo = () => xemSmc(db, c, now).bo.find((x: Row) => x.ma === 'smc_tk40')!, that = bo().lenh[0]; assert.equal(bo().lenh.length, 1); assert.equal(that.that, true); assert.equal(that.ly_do_ban, 'cat_lo');
   const v = db.get('SELECT * FROM quy_vi_the')!, cat = JSON.parse(v.luat).cat_lo; assert.ok(Math.abs(v.von - 500 * Math.min(0.08, RUI_RO / (1 - cat))) < 1e-6); assert.ok(v.von < 40);
-  for (const m of SMC_MEME) db.setSetting(`smc_tu_${m.ma}`, String(now)); const lai = bo().lenh[0]; assert.equal(bo().lenh.length, 1); assert.equal(lai.that, false); for (const k of ['mua_at', 'dong_at', 'ly_do_ban', 'tk', 'cho']) assert.equal(lai[k], that[k], k); for (const k of ['lai', 'cat', 'dinh_x']) assert.ok(Math.abs(lai[k] - that[k]) < 1e-9, k);
-  assert.equal(xemQuy(db, c, { tab: 'smc' }, now).nghi_toi, null); db.run('UPDATE quy_vi_the SET lai=-150'); assert.equal(xemQuy(db, c, { tab: 'smc' }, now).nghi_toi, v.dong_at === null ? null : db.get('SELECT dong_at d FROM quy_vi_the')!.d + DAY);
+  for (const m of SMC_MEME) db.setSetting(`smc_bat_${m.ma}`, String(now)); const lai = bo().lenh[0]; assert.equal(bo().lenh.length, 1); assert.equal(lai.that, false); for (const k of ['mua_at', 'dong_at', 'ly_do_ban', 'tk', 'cho']) assert.equal(lai[k], that[k], k); for (const k of ['lai', 'cat', 'dinh_x']) assert.ok(Math.abs(lai[k] - that[k]) < 1e-9, k);
 });
 test('SMC: mỗi mốc thanh khoản mua riêng, thoát khi thanh khoản tụt quá 30%', () => {
   const c = structuredClone(cfg); c.quy_ao.vao_smc = true; const db = new DB(':memory:'), a = tk(db), g = (x: number, t: number, i: number) => ghiGia(db, c, a, 0.001 * x, t, T0 + i * 30 * MIN); nhanTim(db, c, [uv(a)], new Map([[a, { gia: 0.001, tk: 15000 }]]), T0);
   [0.5, 0.7, 0.55, 0.65, 0.9].forEach((x, i) => g(x, 35000, i + 1)); const ma = () => db.all("SELECT ma FROM cl_vi_the WHERE ma LIKE 'smc_%' AND dong_at IS NULL ORDER BY ma").map(v => v.ma);
   assert.ok(ma().includes('smc_tk30') && ma().includes('smc_day_tk') && !ma().includes('smc_tk40')); assert.equal(db.get('SELECT count(*) n FROM quy_vi_the')!.n, 0, 'ngăn ngày cần 40.000 USD');
   g(0.95, 25000, 6); assert.ok(ma().includes('smc_tk30')); g(1, 24000, 7); assert.ok(!ma().includes('smc_tk30')); assert.ok(ma().includes('smc_2h')); assert.equal(db.get("SELECT ly_do_ban l FROM cl_vi_the WHERE ma='smc_tk30'")!.l, 'tut_thanh_khoan');
+});
+test('sổ SMC trong ngày: đóng lệnh khi sang ngày mới, không mua giờ cuối, mỗi ngày lại 1.000 USD', () => {
+  const c = structuredClone(cfg); c.quy_ao.vao_smc = true; const nua = Date.UTC(2026, 11, 28, 17), chay = (t0: number) => { const db = new DB(':memory:'), a = tk(db); nhanTim(db, c, [uv(a)], new Map([[a, { gia: 0.001, tk: 15000 }]]), t0); [0.5, 0.7, 0.55, 0.65, 0.9].forEach((x, i) => ghiGia(db, c, a, 0.001 * x, 45000, t0 + (i + 1) * 30 * MIN)); return { db, a }; };
+  const { db, a } = chay(nua - 5 * HOUR); assert.equal(db.get('SELECT count(*) n FROM quy_vi_the')!.n, 1); assert.equal(db.get("SELECT von v FROM cl_vi_the WHERE ma='smc_tk40'")!.v, 50); assert.equal(db.get("SELECT von v FROM cl_vi_the WHERE ma='dang_dung'")!.v, 40);
+  ghiGia(db, c, a, 0.00092, 45000, nua - MIN); assert.equal(db.get('SELECT dong_at d FROM quy_vi_the')!.d, null); ghiGia(db, c, a, 0.00093, 45000, nua + MIN); assert.equal(db.get('SELECT ly_do_ban l FROM quy_vi_the')!.l, 'het_ngay'); assert.equal(db.get("SELECT count(*) n FROM cl_vi_the WHERE ma LIKE 'smc_%' AND dong_at IS NULL")!.n, 0);
+  assert.equal(chay(nua - 3 * HOUR).db.get('SELECT count(*) n FROM quy_vi_the')!.n, 0, 'tín hiệu 23:30 bị bỏ');
+  const l = (mua_at: number, lai: number, dong_at: number | null = mua_at + HOUR): Row => ({ mua_at, lai, dong_at }), d2 = nua + HOUR, s = soNgay([...Array(21)].map((_, i) => l(nua - 10 * HOUR + i, -1)).concat([l(nua - 5 * HOUR, 9), l(d2, 0.5), l(d2 + 1, -0.2, null)]));
+  assert.deepEqual(s.ngay.map(x => [x.ngay, x.n, x.bo, x.mo, Math.round(x.cuoi)]), [['2026-12-29', 2, 0, 1, 1015], ['2026-12-28', 20, 2, 0, 0]]); assert.deepEqual(s.tuan.map(x => [x.ky, x.so_ngay, x.ngay_lai, Math.round(x.lai)]), [['2026-12-28', 2, 1, -985]]); assert.deepEqual(s.thang.map(x => x.ky), ['2026-12']);
 });
