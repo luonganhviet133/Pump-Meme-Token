@@ -29,7 +29,7 @@ test('token ngoài bộ lọc chính cũng được thẩm định trước khi 
 test('cùng một đường giá, mỗi chiến lược bán theo luật của mình và mức lãi được tính sau phí', () => {
   const db = new DB(':memory:'), a = tk(db); xet(db, a); for (const [i, x] of [1.6, 1.0].entries()) ghiGia(db, cfg, a, 0.001 * x, 15000, T0 + (i + 1) * MIN);
   const v = (m: string) => db.get('SELECT * FROM cl_vi_the WHERE ma=? AND token_id=?', m, a)!; assert.equal(v('chot_nhanh').ly_do_ban, 'giam_tu_dinh'); assert.ok(v('chot_nhanh').thu_ve > 40); assert.equal(v('cho_x5').dong_at, null); assert.ok(v('cho_x5').dang_co < 40);
-  const b = bangDau(db, T0 + HOUR); assert.equal(b.length, CHIEN_LUOC.length + SMC_MEME.length + DAI_HAN.length + SAN_X.length); assert.ok(b.find(x => x.ma === 'chot_nhanh')!.lai_tb > 0); assert.ok(b.find(x => x.ma === 'cho_x5')!.lai_tb < 0); assert.equal(xemQuy(db, cfg, { tab: 'dau' }, T0 + HOUR).bang.length, 49);
+  const b = bangDau(db, T0 + HOUR); assert.equal(b.length, CHIEN_LUOC.length + SMC_MEME.length + DAI_HAN.length + SAN_X.length); assert.ok(b.find(x => x.ma === 'chot_nhanh')!.lai_tb > 0); assert.ok(b.find(x => x.ma === 'cho_x5')!.lai_tb < 0); assert.equal(xemQuy(db, cfg, { tab: 'dau' }, T0 + HOUR).bang.length, 52);
   ghiGia(db, cfg, a, 0.001, 50, T0 + 3 * MIN); assert.equal(v('cho_x5').ly_do_ban, 'mat_thanh_khoan');
 });
 test('AI chọn: chỉ mua khi điểm cao hơn trung vị của ít nhất 10 lần chấm trước', () => {
@@ -69,21 +69,27 @@ test('săn x100: đúng token cho từng cách, giữ qua cú rơi 90%, bán ở
   const d = doDuoi(db, cfg, T0 + 40 * DAY).find(y => y.moc === 100)!; assert.equal(d.n, 2); assert.equal(d.co, 1); assert.ok(d.tren > 0.5 && d.tren < 1); assert.ok(d.can > 0.009 && d.can < 0.012, String(d.can));
 });
 test('vào lệnh kiểu SMC: không mua lúc tìm thấy, chỉ mua khi đáy cao hơn và phá đỉnh, không dùng giá tương lai', () => {
-  const L = SMC_MEME[0]!.L, d = (g: number[], tk = 25000) => g.flatMap((x, i) => [i * 30 * MIN, x, tk]), song = [1, 0.5, 0.7, 0.55, 0.65, 0.9, 1.4];
+  const L = SMC_MEME[0]!.L, d = (g: number[], tk = 45000) => g.flatMap((x, i) => [i * 30 * MIN, x, tk]), song = [1, 0.5, 0.7, 0.55, 0.65, 0.9, 1.4];
   const t = tinMeme(d(song), L)!; assert.equal(t.i, 5 * 3); assert.ok(Math.abs(t.sl - 0.55 * 0.97) < 1e-9); assert.deepEqual(tinMeme(d(song.slice(0, 6)), L), t); assert.equal(tinMeme(d(song.slice(0, 5)), L), null);
   assert.equal(tinMeme(d(song, 15000), L), null, 'thanh khoản mỏng'); assert.equal(tinMeme(d([1, 0.5, 0.7, 0.4, 0.55, 0.9]), L), null, 'đáy thấp hơn'); assert.equal(tinMeme(d(song), { ...L, cho: 9 }), null, 'chưa đủ giờ chờ');
   const c = structuredClone(cfg); c.quy_ao.vao_smc = true; const chay = (chan = false) => {
     const db = new DB(':memory:'), a = tk(db); nhanTim(db, c, [uv(a, chan ? { rui_ro: { chan: ['x'], canh_bao: [] } } : {})], new Map([[a, { gia: 0.001, tk: 15000 }]]), T0); assert.equal(db.get('SELECT count(*) n FROM quy_vi_the')!.n, 0); assert.equal(db.get('SELECT quyet_dinh q FROM tim_token')!.q, chan ? 'rui_ro' : 'cho_smc');
-    song.slice(1).forEach((x, i) => ghiGia(db, c, a, 0.001 * x, 25000, T0 + (i + 1) * 30 * MIN)); return { db, a };
+    song.slice(1).forEach((x, i) => ghiGia(db, c, a, 0.001 * x, 45000, T0 + (i + 1) * 30 * MIN)); return { db, a };
   };
   const { db, a } = chay(), v = db.all('SELECT * FROM quy_vi_the'); assert.equal(v.length, 1); assert.equal(v[0]!.mua_at, T0 + 150 * MIN); assert.equal(db.get('SELECT quyet_dinh q FROM tim_token')!.q, 'mua'); assert.equal(db.get("SELECT ly_do l FROM quy_khop WHERE loai='mua'")!.l, 'tin_smc');
   assert.ok(db.get("SELECT 1 x FROM cl_vi_the WHERE ma='smc_2h' AND token_id=?", a)); assert.equal(chay(true).db.get("SELECT (SELECT count(*) FROM quy_vi_the)+(SELECT count(*) FROM cl_vi_the WHERE ma LIKE 'smc_%') n")!.n, 0);
-  ghiGia(db, c, a, 0.00054, 25000, T0 + 200 * MIN); assert.equal(db.get('SELECT dong_at d FROM quy_vi_the')!.d, null, 'còn trên đáy'); ghiGia(db, c, a, 0.00052, 25000, T0 + 210 * MIN); assert.equal(db.get('SELECT ly_do_ban l FROM quy_vi_the')!.l, 'cat_lo'); assert.equal(db.get("SELECT dong_at d FROM cl_vi_the WHERE ma='smc_khong_cat'")!.d, null);
+  ghiGia(db, c, a, 0.00054, 45000, T0 + 200 * MIN); assert.equal(db.get('SELECT dong_at d FROM quy_vi_the')!.d, null, 'còn trên đáy'); ghiGia(db, c, a, 0.00052, 45000, T0 + 210 * MIN); assert.equal(db.get('SELECT ly_do_ban l FROM quy_vi_the')!.l, 'cat_lo'); assert.equal(db.get("SELECT dong_at d FROM cl_vi_the WHERE ma='smc_khong_cat'")!.d, null);
 });
 test('bảng lệnh SMC: phần tính lại và phần theo dõi trực tiếp ra cùng một lệnh; cỡ lệnh theo khoảng cắt lỗ', () => {
   const c = structuredClone(cfg); c.quy_ao.vao_smc = true; const db = new DB(':memory:'), a = tk(db), song = [0.5, 0.7, 0.55, 0.65, 0.9, 1.4, 0.8, 0.5]; nhanTim(db, c, [uv(a)], new Map([[a, { gia: 0.001, tk: 15000 }]]), T0);
-  song.forEach((x, i) => ghiGia(db, c, a, 0.001 * x, 25000, T0 + (i + 1) * 30 * MIN)); const now = T0 + 5 * HOUR, bo = () => xemSmc(db, c, now).bo.find((x: Row) => x.ma === 'smc_day_tk')!, that = bo().lenh[0]; assert.equal(bo().lenh.length, 1); assert.equal(that.that, true); assert.equal(that.ly_do_ban, 'cat_lo');
+  song.forEach((x, i) => ghiGia(db, c, a, 0.001 * x, 45000, T0 + (i + 1) * 30 * MIN)); const now = T0 + 5 * HOUR, bo = () => xemSmc(db, c, now).bo.find((x: Row) => x.ma === 'smc_tk40')!, that = bo().lenh[0]; assert.equal(bo().lenh.length, 1); assert.equal(that.that, true); assert.equal(that.ly_do_ban, 'cat_lo');
   const v = db.get('SELECT * FROM quy_vi_the')!, cat = JSON.parse(v.luat).cat_lo; assert.ok(Math.abs(v.von - 500 * Math.min(0.08, RUI_RO / (1 - cat))) < 1e-6); assert.ok(v.von < 40);
-  db.setSetting('smc_tu', String(now)); const lai = bo().lenh[0]; assert.equal(bo().lenh.length, 1); assert.equal(lai.that, false); for (const k of ['mua_at', 'dong_at', 'ly_do_ban', 'tk', 'cho']) assert.equal(lai[k], that[k], k); for (const k of ['lai', 'cat', 'dinh_x']) assert.ok(Math.abs(lai[k] - that[k]) < 1e-9, k);
+  for (const m of SMC_MEME) db.setSetting(`smc_tu_${m.ma}`, String(now)); const lai = bo().lenh[0]; assert.equal(bo().lenh.length, 1); assert.equal(lai.that, false); for (const k of ['mua_at', 'dong_at', 'ly_do_ban', 'tk', 'cho']) assert.equal(lai[k], that[k], k); for (const k of ['lai', 'cat', 'dinh_x']) assert.ok(Math.abs(lai[k] - that[k]) < 1e-9, k);
   assert.equal(xemQuy(db, c, { tab: 'smc' }, now).nghi_toi, null); db.run('UPDATE quy_vi_the SET lai=-150'); assert.equal(xemQuy(db, c, { tab: 'smc' }, now).nghi_toi, v.dong_at === null ? null : db.get('SELECT dong_at d FROM quy_vi_the')!.d + DAY);
+});
+test('SMC: mỗi mốc thanh khoản mua riêng, thoát khi thanh khoản tụt quá 30%', () => {
+  const c = structuredClone(cfg); c.quy_ao.vao_smc = true; const db = new DB(':memory:'), a = tk(db), g = (x: number, t: number, i: number) => ghiGia(db, c, a, 0.001 * x, t, T0 + i * 30 * MIN); nhanTim(db, c, [uv(a)], new Map([[a, { gia: 0.001, tk: 15000 }]]), T0);
+  [0.5, 0.7, 0.55, 0.65, 0.9].forEach((x, i) => g(x, 35000, i + 1)); const ma = () => db.all("SELECT ma FROM cl_vi_the WHERE ma LIKE 'smc_%' AND dong_at IS NULL ORDER BY ma").map(v => v.ma);
+  assert.ok(ma().includes('smc_tk30') && ma().includes('smc_day_tk') && !ma().includes('smc_tk40')); assert.equal(db.get('SELECT count(*) n FROM quy_vi_the')!.n, 0, 'ngăn ngày cần 40.000 USD');
+  g(0.95, 25000, 6); assert.ok(ma().includes('smc_tk30')); g(1, 24000, 7); assert.ok(!ma().includes('smc_tk30')); assert.ok(ma().includes('smc_2h')); assert.equal(db.get("SELECT ly_do_ban l FROM cl_vi_the WHERE ma='smc_tk30'")!.l, 'tut_thanh_khoan');
 });

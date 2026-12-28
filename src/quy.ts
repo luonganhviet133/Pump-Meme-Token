@@ -10,6 +10,7 @@ import { DAY, HOUR, MIN, normAddr, type Chain } from './util.ts';
 export type ThamSo = {
   chi_da_chuyen: boolean; liq_min: number; liq_max: number; mc_min: number; mc_max: number; holder_min: number; top10_max: number; dev_max: number; tuoi_max: number; mua_ban_min: number; vol_liq_min: number;
   cat_lo: number; chot1_x: number; chot1_pt: number; chot2_x: number; chot2_pt: number; giam_dinh: number; giam_dinh2: number; giu_gio: number; co_lenh: number; toi_da_vi_the: number; moi_gio: number;
+  /** Bán hết khi thanh khoản xuống dưới số USD này, trước khi pool cạn tới mức không thoát được. */ tk_san?: number;
 };
 /** Điểm khởi đầu, chọn từ khoảng hai giờ dữ liệu đầu tiên. Bước tối ưu mỗi ngày thay dần các số này. */
 export const BO_LOC_GOC: ThamSo = {
@@ -48,6 +49,8 @@ export function xetBan(v: ViThe, gia: number, tk: number, at: number, P: ThamSo 
   else if (v.buoc >= 1 && x <= v.dinh * (1 - (v.buoc >= 2 ? P.giam_dinh2 ?? P.giam_dinh : P.giam_dinh))) ban(v.con, gia, 'giam_tu_dinh');
   // Chỉ bỏ lệnh ì ạch. Lệnh đã qua mốc chốt đầu thì để chạy tiếp theo luật giảm từ đỉnh.
   else if (v.buoc < 1 && at - v.mua_at >= P.giu_gio * HOUR) ban(v.con, gia, 'het_gio');
+  // Pool đang bị rút: thoát lúc còn thoát được. Dòng ban ở trên đã về 0 thì lệnh này không làm gì.
+  if ('tk_san' in P && P.tk_san && tk < P.tk_san) ban(v.con, gia, 'tut_thanh_khoan');
   return out;
 }
 
