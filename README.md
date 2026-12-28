@@ -75,7 +75,7 @@ Trang Quỹ ảo mua bán trên giấy bằng giá thật. Ứng dụng không c
 - **Tìm:** mỗi token mới có thanh khoản từ 5.000 USD, vốn hóa từ 5.000 USD, từ 20 holder và dưới 24 giờ tuổi được chấm theo bộ lọc đang dùng. Token bị loại cũng được theo dõi 7 ngày để biết bộ lọc đã bỏ lỡ gì.
 - **Ba ngăn vốn:** ngày 50%, tuần 30%, tháng 20%. Lãi ròng mới của ngăn ngày chuyển 30% sang tuần và 20% sang tháng; lãi ngăn tuần chuyển 30% sang tháng. Quỹ chạy liên tục, chu kỳ 15 ngày chỉ để đo.
 - **Lúc vào lệnh:** ngăn ngày không mua lúc vừa tìm thấy. Quỹ chờ ít nhất 2 giờ, thanh khoản còn từ 40.000 USD, giá tạo đáy cao hơn rồi phá đỉnh gần nhất mới mua, cắt lỗ dưới đáy đó. Điểm cắt lỗ càng xa thì mua càng ít, và bán hết khi thanh khoản tụt quá 30%. Lệnh đóng hết trong ngày. Tắt bằng `quy_ao.vao_smc`.
-- **Sổ SMC trong ngày:** mỗi bộ SMC bắt đầu mỗi ngày với 1.000 USD ảo, mỗi lệnh 50 USD, không ngừng khi lỗ. Tab SMC trong ngày thống kê theo ngày, tuần và tháng.
+- **Sổ SMC trong ngày:** mỗi bộ SMC bắt đầu mỗi ngày với 1.000 USD ảo, mỗi lệnh 50 USD, không ngừng khi lỗ. Tab SMC trong ngày thống kê theo ngày, tuần và tháng, vẽ đường giá từng lệnh, và chọn bộ cho ngăn ngày.
 - **Mua:** ngăn ngày 8% giá trị ngăn mỗi lệnh, tối đa 12 lệnh cùng lúc và 3 lệnh mỗi giờ. Ngăn tuần và tháng 10% mỗi lệnh, tối đa 10 lệnh, chỉ mua sau khi quan sát đủ lâu. Không lệnh nào quá 2% thanh khoản của pool.
 - **Bán:** ngăn ngày chốt 50% ở x2, 30% ở x3, bán sau 12 giờ nếu chưa chốt lần nào. Ngăn tuần chốt ở x2 và x5, chờ tối đa 14 ngày. Ngăn tháng chốt ở x3 và x10, chờ tối đa 30 ngày. Sau hai lần chốt, phần còn lại được giữ tới khi giảm sâu từ đỉnh. Pool còn dưới 1.000 USD thì bán hết theo số tiền thật sự rút được.
 - **Chi phí:** 1% phí và 1% trượt giá mỗi chiều, cộng phần trượt theo độ sâu pool.

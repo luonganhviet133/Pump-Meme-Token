@@ -30,7 +30,7 @@ export const DEFAULTS = {
   quy_scalping: { bat: true, von_usd: 1000, rui_ro_phan_tram: 0.5, toi_da_lenh: 4, don_bay_toi_da: 5, so_coin: 6 },
   quy_scalping_rui_ro: { bat: true, von_usd: 1000, rui_ro_phan_tram: 3, toi_da_lenh: 4, don_bay_toi_da: 20, so_coin: 6 },
   quy_an_ngan: { bat: true, von_usd: 1000, rui_ro_phan_tram: 1, toi_da_lenh: 4, don_bay_toi_da: 5, so_coin: 6 },
-  quy_ao: { bat: true, von_usd: 1000, so_ngay: 15, muc_tieu_x: 5, so_token_muc_tieu: 10, gia_tri_muc_tieu_x: 5, phi_phan_tram: 1, truot_gia_phan_tram: 1, tu_toi_uu: true, vao_smc: true,
+  quy_ao: { bat: true, von_usd: 1000, so_ngay: 15, muc_tieu_x: 5, so_token_muc_tieu: 10, gia_tri_muc_tieu_x: 5, phi_phan_tram: 1, truot_gia_phan_tram: 1, tu_toi_uu: true, vao_smc: true, smc_von_ngay: 1000, smc_von_lenh: 50,
     chia_von: { ngay: 50, tuan: 30, thang: 20 }, nuoi: { ngay_sang_tuan: 30, ngay_sang_thang: 20, tuan_sang_thang: 30 } },
   tac_tu: { tham_dinh: true, nghien_cuu_ai: true, ngan_sach_usd_ngay: 0.3, gia_vao_usd_trieu: 0.3, gia_ra_usd_trieu: 1.2, gio_bao_cao: 8 },
   sao_luu: { tu_dong: false, moi_gio: 24, giu_ban: 3 },
@@ -160,6 +160,8 @@ export const NOTES: Record<string, string> = {
   'quy_ao.nuoi.ngay_sang_tuan': 'Phần lãi ngăn ngày chuyển sang ngăn tuần',
   'quy_ao.nuoi.ngay_sang_thang': 'Phần lãi ngăn ngày chuyển sang ngăn tháng',
   'quy_ao.nuoi.tuan_sang_thang': 'Phần lãi ngăn tuần chuyển sang ngăn tháng',
+  'quy_ao.smc_von_ngay': 'Số USD ảo mỗi bộ SMC có vào đầu mỗi ngày. Đổi thì bảng các ngày trước cũng tính lại theo số mới',
+  'quy_ao.smc_von_lenh': 'Số USD ảo cho mỗi lệnh SMC trong ngày. Lệnh càng nhỏ càng ít bỏ lỡ tín hiệu vì hết tiền',
   'quy_ao.vao_smc': 'Ngăn ngày chờ 2 giờ rồi chỉ mua khi giá tạo đáy cao hơn và phá đỉnh. Tắt thì mua ngay khi token đạt bộ lọc như trước',
   'quy_ao.tu_toi_uu': 'Tự đổi bộ lọc khi có bộ thắng trên dữ liệu kiểm chứng. Tắt thì chỉ ghi nhận xét',
   'tac_tu': 'Các tác tử làm việc cho quỹ ảo',
@@ -217,6 +219,7 @@ export function validate(input: unknown): { cfg: Config; errors: string[] } {
   if (cfg.meme_rush.chu_ky_giay < 30) errors.push('meme_rush.chu_ky_giay: tối thiểu 30 giây');
   for (const k of ['quy_day_trade', 'quy_scalping', 'quy_scalping_rui_ro', 'quy_an_ngan'] as const) { const d = cfg[k]; if (d.von_usd < 50) errors.push(`${k}.von_usd: tối thiểu 50`); if (d.rui_ro_phan_tram <= 0 || d.rui_ro_phan_tram > 5) errors.push(`${k}.rui_ro_phan_tram: phải trên 0 và không quá 5`); if (!Number.isInteger(d.so_coin) || d.so_coin < 1 || d.so_coin > 10) errors.push(`${k}.so_coin: số nguyên từ 1 đến 10`); if (!Number.isInteger(d.toi_da_lenh) || d.toi_da_lenh < 1) errors.push(`${k}.toi_da_lenh: số nguyên từ 1`); if (d.don_bay_toi_da < 1 || d.don_bay_toi_da > 20) errors.push(`${k}.don_bay_toi_da: từ 1 đến 20`); }
   if (cfg.quy_ao.von_usd < 50) errors.push('quy_ao.von_usd: tối thiểu 50');
+  if (cfg.quy_ao.smc_von_lenh < 5 || cfg.quy_ao.smc_von_lenh > cfg.quy_ao.smc_von_ngay) errors.push('quy_ao.smc_von_lenh: từ 5 đến bằng quy_ao.smc_von_ngay');
   if (cfg.quy_ao.so_ngay < 1) errors.push('quy_ao.so_ngay: tối thiểu 1');
   { const { ngay, tuan, thang } = cfg.quy_ao.chia_von, u = cfg.quy_ao.nuoi; if (Math.abs(ngay + tuan + thang - 100) > 1e-6) errors.push('quy_ao.chia_von: tổng ba ngăn phải bằng 100'); if (u.ngay_sang_tuan + u.ngay_sang_thang > 100 || u.tuan_sang_thang > 100) errors.push('quy_ao.nuoi: không chuyển quá 100% lãi'); }
   if (cfg.quy_ao.muc_tieu_x <= 1) errors.push('quy_ao.muc_tieu_x: phải lớn hơn 1');

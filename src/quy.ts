@@ -1,7 +1,7 @@
 import type { DB, Row } from './db.ts';
 import type { Config } from './config.ts';
 import { credibleLiquidity, fetchTokens } from './adapters/dex.ts';
-import { bangDau, dauGia, dauSmc, doDuoi, dauMua, taoThachDau, xemSmc } from './dau-loai.ts';
+import { bangDau, dauGia, dauSmc, doDuoi, dauMua, taoThachDau, xemSmc, boChinh } from './dau-loai.ts';
 import { CAC_NGAN, LUAT, luatCua, moNgan, MUC_TIEU, thuNgan, xemDau, xemNgan, type Luat, type Ngan } from './ngan.ts';
 import { ghiViec, type HoiRuiRo } from './tac-tu.ts';
 import { DAY, HOUR, MIN, normAddr, type Chain } from './util.ts';
@@ -319,7 +319,7 @@ export function chiTieu(db: DB, cfg: Config, now: number): Row | null {
 // ---- Dữ liệu cho trang Quỹ ảo ----
 export function xemQuy(db: DB, cfg: Config, q: { tab?: string | null; loc?: string | null; dot?: number }, now: number): Row {
   const dots = db.all('SELECT d.*, (SELECT count(*) FROM quy_vi_the v WHERE v.dot_id=d.id) so_mua, (SELECT count(*) FROM quy_vi_the v WHERE v.dot_id=d.id AND v.dat_at IS NOT NULL) so_dat FROM quy_dot d ORDER BY id DESC'), d = dots.find(x => x.id === q.dot) ?? dots[0], tz = cfg.hien_thi.mui_gio;
-  const out: Row = { cai_dat: cfg.quy_ao, dot: d ?? null, cac_dot: dots, bo_loc: db.get('SELECT * FROM bo_loc WHERE den_at IS NULL ORDER BY id DESC LIMIT 1') ?? null }, tk = 't.symbol, t.chain, t.address';
+  const out: Row = { cai_dat: cfg.quy_ao, smc_dung: boChinh(db), dot: d ?? null, cac_dot: dots, bo_loc: db.get('SELECT * FROM bo_loc WHERE den_at IS NULL ORDER BY id DESC LIMIT 1') ?? null }, tk = 't.symbol, t.chain, t.address';
   if (!d) return out; const den = d.dong_at ?? now;
   out.dem = db.get('SELECT count(*) tim, count(DISTINCT token_id) token, count(DISTINCT CASE WHEN dat THEN token_id END) dat, count(DISTINCT CASE WHEN x2_at THEN token_id END) x2, count(DISTINCT CASE WHEN x5_at THEN token_id END) x5, count(DISTINCT CASE WHEN x5_at AND dat THEN token_id END) x5_dat FROM tim_token WHERE tim_at BETWEEN ? AND ?', d.bat_dau, den);
   if (q.tab === 'lenh') {

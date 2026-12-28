@@ -4,6 +4,7 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import path from 'node:path';
 import type { DB, Row } from './db.ts';
 import { loadConfig, saveConfig, type Config } from './config.ts';
+import { TEN_SMC } from './dau-loai.ts';
 import { backup } from './backup.ts';
 import { fetchJson } from './adapters/http.ts';
 import { ENV_FILE, ROOT, errText } from './util.ts';
@@ -122,6 +123,10 @@ export async function lamViec(db: DB, b: Row, o: Viec = {}): Promise<Row> {
     case 'cau_hinh': {
       const m = BO.find(x => x.ma === (b.bo ?? 'can_bang')); if (!m) throw new Error('Không có bộ cấu hình này');
       const cu = loadConfig(); if (!khop(cu, m.doi)) { luuCu(cu); saveConfig(patched(cu, m.doi)); } db.setSetting('bo_cau_hinh', m.ma); return { ok: true, tin: `Đang dùng bộ ${m.ten}` };
+    }
+    case 'smc_chon': {
+      const ma = String(b.bo ?? ''); if (ma !== 'tu_dong' && !TEN_SMC[ma]) throw new Error('Không có bộ SMC này'); db.setSetting('smc_chon', ma === 'tu_dong' ? '' : ma);
+      return { ok: true, tin: ma === 'tu_dong' ? 'Hệ thống sẽ tự chọn bộ cho ngăn ngày' : `Ngăn ngày mua theo ${TEN_SMC[ma]}` };
     }
     case 'hoan_tac': {
       const s = db.setting('cau_hinh_truoc'); if (!s) throw new Error('Chưa có cấu hình trước đó để quay lại');

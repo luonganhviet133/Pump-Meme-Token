@@ -5,7 +5,7 @@ import { DB, type Row } from '../src/db.ts';
 import { DEFAULTS } from '../src/config.ts';
 import { DAY, HOUR, MIN } from '../src/util.ts';
 import { BO_LOC_GOC, boLoc, ghiGia, RUI_RO, nhanTim, tim, xemQuy } from '../src/quy.ts';
-import { bangDau, chonThang, CHIEN_LUOC, DAI_HAN, dauAi, dauDai, DAU, doDuoi, KIEM, muonDai, SAN_X, SMC_MEME, soNgay, tinMeme, xemSmc } from '../src/dau-loai.ts';
+import { bangDau, chonThang, CHIEN_LUOC, DAI_HAN, dauAi, dauDai, DAU, doDuoi, KIEM, muonDai, SAN_X, SMC_MEME, boChinh, hieuNgay, soNgay, tinMeme, tongKetSmc, xemSmc } from '../src/dau-loai.ts';
 
 const T0 = Date.UTC(2026, 11, 28), cfg = structuredClone(DEFAULTS); let so = 0;
 const tk = (db: DB) => { const a = `Dau${++so}`; return db.insert('tokens', { chain: 'solana', address: a, addr_key: a, symbol: a, stage: 'da_chuyen', created_at: T0 - 10 * MIN, first_seen_at: T0 }).id; };
@@ -99,4 +99,13 @@ test('sổ SMC trong ngày: đóng lệnh khi sang ngày mới, không mua giờ
   assert.equal(chay(nua - 3 * HOUR).db.get('SELECT count(*) n FROM quy_vi_the')!.n, 0, 'tín hiệu 23:30 bị bỏ');
   const l = (mua_at: number, lai: number, dong_at: number | null = mua_at + HOUR): Row => ({ mua_at, lai, dong_at }), d2 = nua + HOUR, s = soNgay([...Array(21)].map((_, i) => l(nua - 10 * HOUR + i, -1)).concat([l(nua - 5 * HOUR, 9), l(d2, 0.5), l(d2 + 1, -0.2, null)]));
   assert.deepEqual(s.ngay.map(x => [x.ngay, x.n, x.bo, x.mo, Math.round(x.cuoi)]), [['2026-12-29', 2, 0, 1, 1015], ['2026-12-28', 20, 2, 0, 0]]); assert.deepEqual(s.tuan.map(x => [x.ky, x.so_ngay, x.ngay_lai, Math.round(x.lai)]), [['2026-12-28', 2, 1, -985]]); assert.deepEqual(s.thang.map(x => x.ky), ['2026-12']);
+});
+test('tổng kết SMC mỗi ngày: chỉ đổi bộ khi hơn rõ đủ lâu, người dùng tự chọn thì giữ nguyên', () => {
+  const ng = (lai: number[], thang = 1): Row[] => lai.map((l, i) => ({ ngay: `2027-0${thang}-${String(i + 1).padStart(2, '0')}`, lai: l, chot: true })); const h = hieuNgay(ng([5, 6, 7, 99]), ng([1, 1, 1]), '2027-01-04'); assert.equal(h.n, 3); assert.equal(h.tb, 5); assert.ok(h.t > 8); assert.equal(hieuNgay([], [], '2027-01-04').t, 0);
+  const c = structuredClone(cfg), tao = () => { const db = new DB(':memory:'); for (const m of SMC_MEME) db.setSetting(`smc_bat_${m.ma}`, '0');
+    for (let n = 0; n < 8; n++) for (let i = 0; i < 5; i++) { const at = Date.UTC(2027, 0, 1 + n, 3 + i), a = tk(db), tim = db.insert('tim_token', { token_id: a, bo_loc_id: 0, tim_at: at - 2 * HOUR, bac: 0, gia: 1, dat: 1, ly_do: '[]', muc_tieu_x: 5, quyet_dinh: 'mua', x_nay: 1, dinh_x: 1, day_x: 1, mau: 1 }).id;
+      for (const [ma, x] of [['smc_tk40', 0.9], ['smc_x2', 1.1 + (n % 3) / 50]] as const) db.insert('cl_vi_the', { ma, von: 50, token_id: a, tim_id: tim, tham_so: '{"cat_lo":0.6}', mua_at: at, gia_mua: 1, so_luong: 50, con_lai: 0, dinh_x: 1.2, buoc: 0, thu_ve: 50 * x, dang_co: 0, dong_at: at + HOUR, ly_do_ban: 'cat_lo' }); } return db; };
+  const sang = (n: number) => Date.UTC(2027, 0, n, 17, 30), db = tao(); assert.match(tongKetSmc(db, c, sang(6))!, /SMC ngày 06\/01\/2027: SMC 40K -25\.00 USD qua 5 lệnh/); assert.equal(boChinh(db), 'smc_tk40', '6 ngày chưa đủ'); assert.equal(tongKetSmc(db, c, sang(6)), null, 'mỗi ngày một lần');
+  assert.match(tongKetSmc(db, c, sang(8))!, /chuyển sang SMC 40K, bán hết x2/); assert.equal(boChinh(db), 'smc_x2'); const d2 = tao(); d2.setSetting('smc_chon', 'smc_tk50'); tongKetSmc(d2, c, sang(8)); assert.equal(boChinh(d2), 'smc_tk50');
+  const x = xemSmc(db, c, sang(8)), b = x.bo.find((y: Row) => y.ma === 'smc_tk40'); assert.deepEqual(b.phan_tich.filter((y: Row) => y.yeu === 'ly_do').map((y: Row) => [y.ten, y.n, Math.round(y.lai)]), [['cat_lo', 40, -200]]); assert.equal(b.chi_so.he_so, 0);
 });

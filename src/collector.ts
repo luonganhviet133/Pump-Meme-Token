@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { cacBan } from './backup.ts';
 import { donGia, hoiDex, ngayCua, theoDoi, tim, TOI_THIEU } from './quy.ts';
-import { chonThang } from './dau-loai.ts';
+import { tongKetSmc, chonThang } from './dau-loai.ts';
 import { donDau, sanDai } from './ngan.ts';
 import { baoCao, cauHinhAi, donViec, ghiViec, giamSat, hoiGoPlus, nghienCuu, type HoiRuiRo } from './tac-tu.ts';
 import { dayLen } from './online.ts';
@@ -150,6 +150,7 @@ export class Collector {
   /** Mỗi ngày một lần theo múi giờ hiển thị; chạy ở tiến trình riêng vì phải tính lại hàng trăm bộ lọc. */
   private async dailyTune(): Promise<void> {
     const ngay = ngayCua(clock(), this.radar.cfg.hien_thi.mui_gio); const t = this.db.get('SELECT at, so_mau FROM toi_uu WHERE ngay=?', ngay);
+    const smc = tongKetSmc(this.db, this.radar.cfg, clock()); if (smc) { log('smc', smc); ghiViec(this.db, 'toi_uu', smc, clock()); }
     const doi = chonThang(this.db, this.radar.cfg, clock()); if (doi) { log('dau_loai', doi); ghiViec(this.db, 'toi_uu', doi, clock()); }
     // Ngày chưa đủ mẫu thì thử lại sau vài giờ thay vì bỏ cả ngày.
     if (t && (t.so_mau >= TOI_THIEU.mau || clock() - t.at < 3 * HOUR)) return;
