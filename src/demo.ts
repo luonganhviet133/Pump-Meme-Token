@@ -95,7 +95,7 @@ export function demoOps(): Op[] {
 
 /** Chạy đúng bộ máy quỹ ảo trên giá của token mẫu, theo thứ tự thời gian. */
 function quyMau(db: DB, end: number): void {
-  const cfg = structuredClone(DEFAULTS); let chup = 0;
+  const cfg = structuredClone(DEFAULTS); let chup = 0; cfg.quy_ao.vao_smc = false; // giá mẫu quá thưa để có tín hiệu phá đỉnh
   // Ví dev mẫu giữ nhiều hơn ngưỡng của bộ lọc thật, nên dữ liệu mẫu dùng ngưỡng riêng để có lệnh minh họa.
   const dau = db.get('SELECT min(observed_at) a FROM observations')!.a; db.insert('bo_loc', { tu_at: dau, tham_so: JSON.stringify({ ...BO_LOC_GOC, dev_max: 100 }), ly_do: 'Bộ lọc của dữ liệu mẫu' });
   db.tx(() => { for (const o of db.all('SELECT id, token_id, observed_at a, price_usd p, liq_ok_usd l FROM observations WHERE price_usd IS NOT NULL AND reverted=0 ORDER BY observed_at, id')) {

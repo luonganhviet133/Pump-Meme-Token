@@ -19,6 +19,7 @@ const DC = (i: number) => `${'A'.repeat(42)}${'BCDEFGH'[i]}`;
 const pool = (i: number, at: number, o: Row = {}, tuoi = 20): Row => ({ attributes: { base_token_price_usd: '1', reserve_in_usd: '200000', market_cap_usd: null, fdv_usd: '1500000', pool_created_at: new Date(at - tuoi * DAY).toISOString(), volume_usd: { h6: '150000', h24: '500000' }, transactions: { h24: { buyers: 900, sellers: 700 } }, price_change_percentage: { h24: '20' }, ...o }, relationships: { base_token: { data: { id: `solana_${DC(i)}` } } } });
 const trang = (ps: Row[]) => ({ data: ps, included: ps.map(p => ({ type: 'token', id: p.relationships.base_token.data.id, attributes: { symbol: 'S', name: 'N' } })) });
 
+cfg.quy_ao.vao_smc = false; // các bài dưới đây kiểm cách mua ngay theo bộ lọc
 test('chia vốn 500, 300, 200; tổng ba ngăn luôn bằng tiền mặt của quỹ', () => {
   const db = new DB(':memory:'), d = dotQuy(db, cfg, T0)!; assert.deepEqual((['ngay', 'tuan', 'thang'] as Ngan[]).map(m => ng(db, m).tien_mat), [500, 300, 200]); khop(db);
   const sai = structuredClone(DEFAULTS); sai.quy_ao.chia_von.ngay = 60; assert.ok(validate(sai).errors.some((e: string) => /chia_von/.test(e)));

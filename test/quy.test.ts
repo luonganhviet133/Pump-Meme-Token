@@ -17,6 +17,7 @@ const gia = (id: number, g = 0.001, tk = 15000): Gia => new Map([[id, { gia: g, 
 const moLenh = (db: DB, at = T0) => { const t = themToken(db, at); nhanTim(db, cfg, ungVien(db, [t.obs]), gia(t.id), at); return t.id; };
 const lenh = (db: DB, id: number) => db.get('SELECT * FROM quy_vi_the WHERE token_id=? ORDER BY id DESC', id)!;
 const canSo = (db: DB) => { const d = db.get('SELECT * FROM quy_dot ORDER BY id DESC')!, k = db.get("SELECT coalesce(sum(CASE WHEN loai='mua' THEN -k.usd ELSE k.usd END),0) s FROM quy_khop k JOIN quy_vi_the v ON v.id=k.vi_the_id WHERE v.dot_id=?", d.id)!; gan(d.tien_mat, d.von + k.s); };
+cfg.quy_ao.vao_smc = false; // các bài dưới đây kiểm cách mua ngay theo bộ lọc
 
 test('khớp lệnh: mua đắt hơn, bán rẻ hơn giá thị trường; pool mỏng thì trượt nhiều hơn', () => {
   const m = khopMua(40, 1, 20000, phi), m2 = khopMua(40, 1, 2000, phi), b = khopBan(m.sl, 1, 20000, phi);

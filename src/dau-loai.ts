@@ -62,6 +62,39 @@ export const SAN_X: (ChienLuoc & { sau?: (x: number, day: number) => boolean })[
   { ma: 'san_da_tang', P: GIU, sau: x => x >= 3 },
   { ma: 'san_hoi_sinh', P: GIU, sau: (x, day) => day <= 0.3 && x >= 1 },
 ];
+/** Vào lệnh kiểu SMC trên giá đã ghi của token mới: không mua lúc tìm thấy mà chờ, rồi mua khi giá phá đỉnh gần nhất sau khi tạo đáy cao hơn đáy trước.
+ *  z: giá đổi chiều quá bao nhiêu phần thì tính là một đỉnh hoặc đáy. day: đòi đáy cao hơn. cho: số giờ chờ. cat: cắt lỗ dưới đáy vừa tạo. */
+type LuatMeme = { z: number; day: boolean; cho: number; cat: boolean };
+const SMC_P: Partial<ThamSo> = { chot1_x: 2, chot1_pt: 0.3, chot2_x: 5, chot2_pt: 0.3, giam_dinh: 0.5, giam_dinh2: 0.65, giu_gio: 1e6 };
+export const SMC_MEME: { ma: string; L: LuatMeme; P: Partial<ThamSo> }[] = [
+  { ma: 'smc_2h', L: { z: 0.2, day: true, cho: 2, cat: true }, P: SMC_P },
+  { ma: 'smc_1h', L: { z: 0.2, day: true, cho: 1, cat: true }, P: SMC_P },
+  { ma: 'smc_song_lon', L: { z: 0.3, day: true, cho: 1, cat: true }, P: SMC_P },
+  { ma: 'smc_pha_dinh', L: { z: 0.2, day: false, cho: 2, cat: true }, P: SMC_P },
+  { ma: 'smc_khong_cat', L: { z: 0.2, day: true, cho: 2, cat: false }, P: { ...SMC_P, cat_lo: 0 } },
+  { ma: 'smc_an_ngan', L: { z: 0.2, day: true, cho: 2, cat: true }, P: { ...SMC_P, chot1_x: 1.3, chot1_pt: 1 } },
+];
+export const TK_SMC = 8000;
+/** Trả về vị trí phá đỉnh đầu tiên và mức cắt lỗ, chỉ dùng các giá tới lúc đó. d gồm từng bộ ba: giờ, giá, thanh khoản. */
+export function tinMeme(d: ArrayLike<number>, L: LuatMeme): { i: number; sl: number } | null {
+  let hi = d[1]!, lo = d[1]!, dir = 0, dinh = 0, day = 0, truoc = 0;
+  for (let i = 3; i < d.length; i += 3) {
+    const g = d[i + 1]!; if (dir >= 0) { if (g > hi) hi = g; else if (g < hi * (1 - L.z)) { dinh = hi; dir = -1; lo = g; } }
+    if (dir <= 0) { if (g < lo) lo = g; else if (g > lo * (1 + L.z)) { truoc = day; day = lo; dir = 1; hi = g; } }
+    if (dinh && day && g > dinh && (!L.day || (truoc && day > truoc)) && d[i + 2]! >= TK_SMC && d[i]! - d[0]! >= L.cho * HOUR) return { i, sl: day * 0.97 };
+  }
+  return null;
+}
+/** Gọi sau khi một giá mới được lưu. Trả về luật của bộ chính nếu đúng lúc này có tín hiệu, để quỹ mua theo. */
+export function dauSmc(db: DB, cfg: Config, tokenId: number, gia: number, tk: number, at: number): { tim_id: number; P: ThamSo } | null {
+  const t = tk >= TK_SMC ? db.get("SELECT id, tim_at, EXISTS(SELECT 1 FROM tim_token c WHERE c.token_id=m.token_id AND c.quyet_dinh='rui_ro') chan FROM tim_token m WHERE m.token_id=? AND m.ngan='ngay' ORDER BY m.id LIMIT 1", tokenId) : null; if (!t || t.chan) return null;
+  const d = db.all('SELECT at, gia, thanh_khoan tk FROM tim_gia WHERE token_id=? AND at>=? ORDER BY at', tokenId, t.tim_at).flatMap(x => [x.at, x.gia, x.tk ?? 0]); let ra = null; if (d.at(-3) !== at) return null;
+  for (const c of SMC_MEME) {
+    const s = tinMeme(d, c.L); if (!s || s.i !== d.length - 3) continue; const P = { ...BO_LOC_GOC, ...c.P }; if (c.L.cat) P.cat_lo = s.sl / khopMua(CO, gia, tk, phiCua(cfg)).gia;
+    vao(db, cfg, c.ma, P, { token_id: tokenId, tim_id: t.id, gia, thanh_khoan: tk }, at); if (c.ma === SMC_MEME[0]!.ma) ra = { tim_id: t.id as number, P };
+  }
+  return ra;
+}
 const SAN = new Set(SAN_X.map(c => c.ma)), nhomCua = (ma: string) => (SAN.has(ma) ? 'san' : DAI.has(ma) ? 'dai' : 'ngay');
 /** Hai chiến lược này luôn đi theo luật đang dùng của ngăn. */
 const luatDai = (db: DB, c: { ma: string; L: Luat }) => (c.ma === 'dai_tuan' ? luatCua(db, 'tuan') : c.ma === 'dai_thang' ? luatCua(db, 'thang') : c.L);
@@ -110,7 +143,7 @@ export const KIEM = { ngay: { lenh: 100, tuoi: 12 * HOUR }, dai: { lenh: 40, tuo
 const tk = (v: number[]) => { const n = v.length, tb = n ? v.reduce((s, x) => s + x, 0) / n : 0; return { n, tb, sai: n > 1 ? Math.sqrt(v.reduce((s, x) => s + (x - tb) ** 2, 0) / (n - 1) / n) : 1 }; };
 /** Lãi mỗi lệnh gồm cả phần đang giữ tính theo giá bán ngay. Chặn trần x10 để một token may mắn không quyết định tất cả; riêng nhóm săn x100 tính đủ, vì token hiếm đó chính là thứ cần đo. */
 export function bangDau(db: DB, now: number, tu = 0, tuoi = 0): Row[] {
-  const m = new Map<string, Row[]>([...dangThi(db), ...DAI_HAN, ...SAN_X].map(c => [c.ma, []])), moi = new Map(thachDau(db).map(t => [t.ma, t])); for (const v of db.all('SELECT ma, mua_at, thu_ve+dang_co ve, dinh_x, dong_at FROM cl_vi_the WHERE mua_at>=? AND mua_at<=? ORDER BY mua_at, id', tu, now - tuoi)) m.get(v.ma)?.push(v);
+  const m = new Map<string, Row[]>([...dangThi(db), ...SMC_MEME, ...DAI_HAN, ...SAN_X].map(c => [c.ma, []])), moi = new Map(thachDau(db).map(t => [t.ma, t])); for (const v of db.all('SELECT ma, mua_at, thu_ve+dang_co ve, dinh_x, dong_at FROM cl_vi_the WHERE mua_at>=? AND mua_at<=? ORDER BY mua_at, id', tu, now - tuoi)) m.get(v.ma)?.push(v);
   // Chỉ xét theo tuổi lệnh: nếu tính cả lệnh đóng sớm thì các lệnh lỗ nhanh sẽ vào sổ trước và kéo lệch kết quả.
   const chin = (ma: string) => (m.get(ma) ?? []).filter(x => now - x.mua_at >= KIEM[nhomCua(ma)].tuoi);
   return [...m].map(([ma, a]) => {

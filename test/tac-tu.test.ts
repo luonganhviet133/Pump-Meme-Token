@@ -20,6 +20,7 @@ let so = 0; const tk = (db: DB, at = T0, symbol = `S${++so}`) => {
   return { id, obs: db.insert('observations', { token_id: id, source: 'memerush', observed_at: at, received_at: at, price_usd: '0.001', mcap_usd: '30000', liq_ok_usd: '15000', volume_usd: '60000', buys: 9, sells: 8, holders: 150, top10_pct: '20', dev_pct: '0' }).id };
 };
 const chay = async (db: DB, k: number, rr: HoiRuiRo, ten?: string) => { const ts = Array.from({ length: k }, () => tk(db, T0, ten)); return { ts, kq: await tim(db, cfg, ts.map(t => t.obs), 'bsc', async (_, ids): Promise<Gia> => new Map(ids.map(i => [i, { gia: 0.001, tk: 15000 }])), () => T0, rr) }; };
+cfg.quy_ao.vao_smc = false; // các bài dưới đây kiểm cách mua ngay theo bộ lọc
 
 test('đọc thẩm định: chặn token không bán được, thuế cao, đóng băng; phần nhẹ chỉ lưu ý', () => {
   assert.deepEqual(docRuiRo('bsc', { is_honeypot: '1', sell_tax: '0.25', buy_tax: '0.05', is_mintable: '1' }), { chan: ['Mua được nhưng không bán được', 'Thuế bán 25%'], luu_y: ['Thuế mua 5.0%', 'Còn quyền in thêm token'] });
