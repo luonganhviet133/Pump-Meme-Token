@@ -30,7 +30,7 @@ export const DEFAULTS = {
   quy_scalping: { bat: true, von_usd: 1000, rui_ro_phan_tram: 0.5, toi_da_lenh: 4, don_bay_toi_da: 5, so_coin: 6 },
   quy_scalping_rui_ro: { bat: true, von_usd: 1000, rui_ro_phan_tram: 3, toi_da_lenh: 4, don_bay_toi_da: 20, so_coin: 6 },
   quy_an_ngan: { bat: true, von_usd: 1000, rui_ro_phan_tram: 1, toi_da_lenh: 4, don_bay_toi_da: 5, so_coin: 6 },
-  quy_btc: { bat: true, von_ngay_usd: 1000, ky_quy_usd: 100, don_bay: 20 },
+  quy_btc: { bat: true, von_ngay_usd: 1000, ky_quy_usd: 50, don_bay: 20 },
   quy_ao: { bat: true, von_usd: 1000, so_ngay: 15, muc_tieu_x: 5, so_token_muc_tieu: 10, gia_tri_muc_tieu_x: 5, phi_phan_tram: 1, truot_gia_phan_tram: 1, tu_toi_uu: true, vao_smc: true, smc_von_ngay: 1000, smc_von_lenh: 50,
     chia_von: { ngay: 50, tuan: 30, thang: 20 }, nuoi: { ngay_sang_tuan: 30, ngay_sang_thang: 20, tuan_sang_thang: 30 } },
   tac_tu: { tham_dinh: true, nghien_cuu_ai: true, ngan_sach_usd_ngay: 0.3, gia_vao_usd_trieu: 0.3, gia_ra_usd_trieu: 1.2, gio_bao_cao: 8 },

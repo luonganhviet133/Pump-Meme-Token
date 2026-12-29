@@ -129,7 +129,8 @@ export async function chayBtc(db: DB, cfg: Config, kho: KhoNen, now: number, bao
 
 /** Số liệu cho tab BTC theo ngày: bảng cách vào nhân cách thoát, các tín hiệu gần nhất và kết quả thử trên 2 năm nến cũ. */
 export function xemBtc(db: DB, cfg: Config, now: number): Row {
-  const q = cfg.quy_btc, gia = Number(db.setting('btc_gia')) || null, nay = ngayVn(now), tu = Number(db.setting('btc_ngay_tu')) || null, bo: Row = {}, thuoc = (v: string): string[] => [v, ...Object.keys(GOI).filter(g => GOI[g]!.gom.includes(v))];
+  // Kết quả thử tính với ký quỹ 100 USD, đổi sang mức ký quỹ đang dùng.
+  const q = cfg.quy_btc, h = q.ky_quy_usd / 100, gia = Number(db.setting('btc_gia')) || null, nay = ngayVn(now), tu = Number(db.setting('btc_ngay_tu')) || null, bo: Row = {}, thuoc = (v: string): string[] => [v, ...Object.keys(GOI).filter(g => GOI[g]!.gom.includes(v))];
   for (const v of [...Object.keys(GOI), ...Object.keys(VAO)]) for (const r of Object.keys(RA)) bo[`${v}:${r}`] = { n: 0, thang: 0, tong: 0, tl: 0, nay: 0, dang: 0, so_ngay: 0, ngay_lai: 0, ngay: [] };
   const chotNgay = (b: Row): void => { const g = b.ngay.at(-1); if (g) { b.so_ngay++; if (g[1] > 0) b.ngay_lai++; } };
   for (const l of db.all("SELECT vao_ma, ra_ma, dong_at, lai_usd u, ly_do_dong y FROM btc_lenh WHERE tt='dong' ORDER BY dong_at, id")) for (const v of thuoc(l.vao_ma)) {
@@ -144,5 +145,5 @@ export function xemBtc(db: DB, cfg: Config, now: number): Row {
     tin.get(k)!.ra[l.ra_ma] = { tt: l.tt, vao: l.vao, sl: l.cat ?? l.sl, khoa: !!l.cat, tp: l.tp, mo_at: l.mo_at, dong_at: l.dong_at, dong: l.gia_dong, y: l.ly_do_dong, u: l.lai_usd ?? t };
   }
   return { bat: q.bat, tu, nay, qua: tu ? Math.max(1, nay - ngayVn(tu) + 1) : 0, gia, gia_at: Number(db.setting('btc_gia_at')) || null, von: q.von_ngay_usd, ky_quy: q.ky_quy_usd, don_bay: q.don_bay, chinh: BO_CHINH, gio_ngung: GIO_NGUNG,
-    vao: [...Object.entries(GOI).map(([ma, g]) => ({ ma, ten: g.ten, goi: true, gom: g.gom, mo_ta: `Gồm ${g.gom.map(x => VAO[x]!.ten).join('; ')}` })), ...Object.entries(VAO).map(([ma, v]) => ({ ma, ten: v.ten, mo_ta: v.mo_ta, gom: [ma] }))], ra: Object.entries(RA).map(([ma, x]) => ({ ma, ten: x.ten, nhom: x.nhom })), bo, tin: [...tin.values()], thu: THU_BTC };
+    vao: [...Object.entries(GOI).map(([ma, g]) => ({ ma, ten: g.ten, goi: true, gom: g.gom, mo_ta: `Gồm ${g.gom.map(x => VAO[x]!.ten).join('; ')}` })), ...Object.entries(VAO).map(([ma, v]) => ({ ma, ten: v.ten, mo_ta: v.mo_ta, gom: [ma] }))], ra: Object.entries(RA).map(([ma, x]) => ({ ma, ten: x.ten, nhom: x.nhom })), bo, tin: [...tin.values()], thu: { ...THU_BTC, bo: Object.fromEntries(Object.entries(THU_BTC.bo).map(([k, t]) => [k, { ...t, ngay: t.ngay * h, xau: t.xau * h, sut: t.sut * h, ky: t.ky.map(x => x * h) }])) } };
 }

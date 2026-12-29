@@ -1,6 +1,6 @@
 {
   "name": "meme-radar-ca-nhan",
-  "version": "1.26.0",
+  "version": "1.26.1",
   "private": true,
   "description": "Bộ theo dõi meme coin cá nhân, chỉ đọc",
   "type": "module",

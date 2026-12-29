@@ -12,7 +12,7 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.26.0';
+export const BAN = '1.26.1';
 const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B112 = '1.12.0', B113 = '1.13.0', B114 = '1.14.0', B115 = '1.15.0', B116 = '1.16.0', B117 = '1.17.0', B118 = '1.18.0', B119 = '1.19.0', B120 = '1.20.0', B121 = '1.21.0', B122 = '1.22.0', B123 = '1.23.0', B124 = '1.24.0', B125 = '1.25.0', B126 = '1.26.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
@@ -377,7 +377,8 @@ export const CACH_DOC: [string, string][] = [
 
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
-  { ban: BAN, ngay: '2026-12-29', dau: 'ae7c699aae60', muc: [
+  { ban: BAN, ngay: '2026-12-29', dau: 'ae7c699aae60', muc: ['BTC đòn bẩy: ký quỹ mỗi lệnh đổi từ 100 xuống 50 USD, đòn bẩy 20 lần, giá trị lệnh 1.000 USD. Bảng thử 2 năm tính theo mức ký quỹ đang dùng.'] },
+  { ban: B126, ngay: '2026-12-29', dau: 'ae7c699aae60', muc: [
     'BTC đòn bẩy đánh trong ngày: mỗi ngày nạp lại vốn, ngừng vào lệnh lúc 22 giờ, đóng hết trước nửa đêm và rút.',
     'Thay cách vào cũ bằng 12 cách đánh trong ngày, thêm 3 gói gộp nhiều cách vào để hầu như ngày nào cũng có lệnh.',
     'Bảng nạp rút từng ngày, bấm một ngày để xem lệnh. Kết quả thử 2 năm tính theo lãi mỗi ngày.' ] },
