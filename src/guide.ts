@@ -12,8 +12,8 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.25.0';
-const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B112 = '1.12.0', B113 = '1.13.0', B114 = '1.14.0', B115 = '1.15.0', B116 = '1.16.0', B117 = '1.17.0', B118 = '1.18.0', B119 = '1.19.0', B120 = '1.20.0', B121 = '1.21.0', B122 = '1.22.0', B123 = '1.23.0', B124 = '1.24.0', B125 = '1.25.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
+export const BAN = '1.26.0';
+const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B112 = '1.12.0', B113 = '1.13.0', B114 = '1.14.0', B115 = '1.15.0', B116 = '1.16.0', B117 = '1.17.0', B118 = '1.18.0', B119 = '1.19.0', B120 = '1.20.0', B121 = '1.21.0', B122 = '1.22.0', B123 = '1.23.0', B124 = '1.24.0', B125 = '1.25.0', B126 = '1.26.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
 
@@ -295,7 +295,7 @@ export const TINH_NANG: TinhNang[] = [
   t('trang', 'nghien-cuu', 'Nghiên cứu', 'So thông tin đã có lúc báo giữa nhóm đạt mốc và nhóm không đạt.', 'Cần nhiều call đã kết thúc cửa sổ. Mẫu ít thì khác biệt chưa nói lên điều gì.'),
   t('trang', 'nguon', 'Nguồn', 'Tình trạng từng nguồn, khoảng thiếu, tin Telegram, xuất CSV và sao lưu.', 'Xem đầu tiên khi dữ liệu đứng yên.'),
   t('trang', 'cau-hinh', 'Cấu hình', 'Đổi ngưỡng, bật tắt nguồn và nhóm tin.', 'Sửa rồi bấm Lưu cấu hình. Ứng dụng tự nạp lại sau vài giây.'),
-  t('trang', 'day', 'Day Trade và Scalping', 'Lệnh ảo theo SMC trên coin lớn của Binance Futures: bốn quỹ, bảng so sánh các quỹ và từng bộ luật. Tab BTC đòn bẩy chạy 165 bộ mua và bán khống BTC trên giá Aster.', 'Xem cột Kết luận. Dưới 30 lệnh thì chưa nói được bộ luật nào tốt.', B112),
+  t('trang', 'day', 'Day Trade và Scalping', 'Lệnh ảo theo SMC trên coin lớn của Binance Futures: bốn quỹ, bảng so sánh các quỹ và từng bộ luật. Tab BTC đòn bẩy mua và bán khống BTC trong ngày trên giá Aster.', 'Xem cột Kết luận. Dưới 30 lệnh thì chưa nói được bộ luật nào tốt.', B112),
   t('trang', 'quy', 'Quỹ ảo', 'Token bộ lọc tìm được, lệnh mua bán ảo, giá trị quỹ so với mục tiêu và nhật ký tối ưu bộ lọc.', 'Mở Tổng quan mỗi ngày. Tab Lượt tìm, mục x5 bị bỏ lỡ, cho biết bộ lọc đang sai ở đâu.', B13),
   t('trang', 'quan-tri', 'Quản trị', 'Việc cần thiết lập, từ điển thông số, hướng dẫn và nhật ký nâng cấp.', 'Mở tab Thiết lập để xem việc còn thiếu; mở Nâng cấp sau mỗi lần cập nhật.', B11),
   t('trang', 'dieu-khien', 'Điều khiển', 'Khởi động lại, tạm dừng, tắt, cập nhật website và xem nhật ký bằng nút bấm.', 'Khi thấy thông báo Có mã mới, bấm Khởi động lại.', B15),
@@ -322,7 +322,7 @@ export const TINH_NANG: TinhNang[] = [
   t('nen', 'nghien_cuu', 'Nghiên cứu AI', 'Gửi số liệu công khai của token cho dịch vụ AI và ghi ý kiến.', 'Có trần chi phí mỗi ngày. Không gửi thông tin cá nhân hay khóa khác.', B14),
   t('nen', 'giam_sat', 'Giám sát và báo cáo', 'Kiểm quỹ mỗi phút, báo cáo mỗi ngày.', 'Tin gửi qua Telegram nếu đã kết nối.', B14),
   t('nen', 'day_trade', 'Day Trade và Scalping', 'Mỗi phút xem nến vừa đóng của Binance, tìm tín hiệu SMC, khớp và đóng lệnh ảo.', 'Trang Quỹ Day Trade. Tắt từng quỹ bằng quy_day_trade.bat, quy_scalping.bat, quy_scalping_rui_ro.bat và quy_an_ngan.bat trong Cấu hình.', B112),
-  t('nen', 'btc', 'BTC đòn bẩy', 'Mỗi phút xem nến BTC vừa đóng của Aster, tìm tín hiệu SMC, khớp và đóng lệnh ảo của mọi bộ.', 'Tắt bằng quy_btc.bat, đổi ký quỹ và đòn bẩy ở nhóm quy_btc.', B125),
+  t('nen', 'btc', 'BTC đòn bẩy', 'Mỗi phút xem nến BTC vừa đóng của Aster, tìm tín hiệu, khớp lệnh ảo của mọi bộ và đóng hết trước nửa đêm.', 'Tắt bằng quy_btc.bat, đổi ký quỹ và đòn bẩy ở nhóm quy_btc.', B125),
   t('nen', 'quan_tri_xa', 'Quản trị từ website', 'Nhận khóa AI, Telegram, RPC đã mã hóa từ website mỗi 30 giây, kiểm tra rồi lưu vào .env.', 'Vào website, mở Quản trị, nhập mật khẩu website rồi điền khóa. Máy phải đang chạy.', B111),
   t('nen', 'online', 'Website online', 'Gửi bản chụp quỹ ảo lên Vercel mỗi 2 phút để xem từ xa.', 'Máy tắt thì website giữ số liệu cũ và báo bộ thu thập không chạy.', B14),
   t('nen', 'san_dai', 'Theo dấu dài hạn', 'Mỗi 30 phút đọc danh sách token giao dịch nhiều, chấm điểm và mua ảo cho ngăn tuần và tháng.', 'Quỹ ảo, tab Theo dấu dài hạn. Cần bật nguồn GeckoTerminal.', B17),
@@ -377,7 +377,11 @@ export const CACH_DOC: [string, string][] = [
 
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
-  { ban: BAN, ngay: '2026-12-29', dau: '7e09591e0343', muc: [
+  { ban: BAN, ngay: '2026-12-29', dau: 'ae7c699aae60', muc: [
+    'BTC đòn bẩy đánh trong ngày: mỗi ngày nạp lại vốn, ngừng vào lệnh lúc 22 giờ, đóng hết trước nửa đêm và rút.',
+    'Thay cách vào cũ bằng 12 cách đánh trong ngày, thêm 3 gói gộp nhiều cách vào để hầu như ngày nào cũng có lệnh.',
+    'Bảng nạp rút từng ngày, bấm một ngày để xem lệnh. Kết quả thử 2 năm tính theo lãi mỗi ngày.' ] },
+  { ban: B125, ngay: '2026-12-29', dau: '7e09591e0343', muc: [
     'Tab BTC đòn bẩy trong trang Day Trade và Scalping: mua và bán khống BTC ảo, đòn bẩy 20 lần, giá thật của Aster trên BNB Chain.',
     '165 bộ chạy song song: 11 cách vào lệnh SMC nhân 15 cách thoát, gồm bảy mốc theo rủi ro, ba mốc theo ký quỹ, ba cách khóa lãi và hai cách không cắt lỗ.',
     'Kèm kết quả thử từng bộ trên 2 năm nến 1 phút, chia bốn kỳ sáu tháng.' ] },

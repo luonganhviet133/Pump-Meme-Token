@@ -46,3 +46,4 @@ button.o[aria-pressed=true] { border-color: var(--acc); background: var(--soft);
 .ma th[scope=row], .ma th:first-child { position: sticky; left: 0; background: var(--card); z-index: 1; }
 @media (max-width: 600px) { .ma th[scope=row] { white-space: normal; min-width: 118px; } }
 .ma .scroll { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
+td button[aria-pressed=true] { border-color: var(--acc); font-weight: 600; }
