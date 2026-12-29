@@ -3,6 +3,7 @@ import type { Config } from './config.ts';
 import { fetchJson, Limiter } from './adapters/http.ts';
 import { buoc, cauTruc, laiPhan, ngayVn, tinHieu, type Gia, type Lenh, type LuatSmc, type Nen } from './smc.ts';
 import { MIN } from './util.ts';
+import { xemBtc } from './btc.ts';
 
 /** Coin vốn hóa lớn, hợp đồng USDT trên Binance có thanh khoản dày. Cấu hình so_coin lấy từ đầu danh sách. */
 export const COIN = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'LINK', 'ADA', 'AVAX', 'SUI'];
@@ -122,7 +123,7 @@ export const quyBat = (cfg: Config): Quy[] => (Object.keys(QUY) as Quy[]).filter
 const tam = (l: Row): number => l.tt === 'mo' && l.gia_cuoi ? ((l.gia_cuoi - l.vao) * l.chieu - l.vao * (GIA.maker + GIA.taker)) * l.so_luong : 0;
 function giaTri(db: DB, von: number, luat: string): number { return soDu(db, luat, von) + db.all("SELECT * FROM dt_lenh WHERE luat=? AND tt='mo'", luat).reduce((s, l) => s + tam(l), 0); }
 
-export function xemDay(db: DB, cfg: Config, now: number): Row { return { now, quy: { day: xemQuyNay(db, cfg, 'day'), scalp: xemQuyNay(db, cfg, 'scalp'), lieu: xemQuyNay(db, cfg, 'lieu'), ngan: xemQuyNay(db, cfg, 'ngan') } }; }
+export function xemDay(db: DB, cfg: Config, now: number): Row { return { now, quy: { day: xemQuyNay(db, cfg, 'day'), scalp: xemQuyNay(db, cfg, 'scalp'), lieu: xemQuyNay(db, cfg, 'lieu'), ngan: xemQuyNay(db, cfg, 'ngan') }, btc: xemBtc(db, cfg, now) }; }
 function xemQuyNay(db: DB, cfg: Config, ma: Quy): Row {
   const Q = QUY[ma], q = caiDat(cfg, ma), tu = Number(db.setting(`${Q.dat}_tu`)) || null, von = Number(db.setting(`${Q.dat}_von`)) || q.von_usd, gon = (l: Row): Row => ({ ...l, lai_tam: tam(l) });
   const bang = Object.entries(LUAT_DT).filter(([, x]) => x.quy === ma).map(([m, x]) => {

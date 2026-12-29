@@ -7,6 +7,7 @@ import { donDau, sanDai } from './ngan.ts';
 import { baoCao, cauHinhAi, donViec, ghiViec, giamSat, hoiGoPlus, nghienCuu, type HoiRuiRo } from './tac-tu.ts';
 import { dayLen } from './online.ts';
 import { binance, chayDay, KhoNen, quyBat } from './day-trade.ts';
+import { aster, chayBtc } from './btc.ts';
 import { taoCuaXa } from './quan-tri-xa.ts';
 import { DB, dbPath } from './db.ts';
 import { configMtime, loadConfig } from './config.ts';
@@ -121,6 +122,7 @@ export class Collector {
       this.loop('giam_sat', MIN, async () => { const bao = (k: string, body: string) => this.radar.queue(k, 'quy_ao', null, body, clock(), true); giamSat(this.db, c(), clock(), batDau, bao); baoCao(this.db, c(), clock(), bao); this.mon.ok('giam_sat', 1); }, () => c().quy_ao.bat),
       this.loop('online', 2 * MIN, async () => { const r = await dayLen(this.db, c(), clock()); if (r) this.mon.ok('online', 1, { note: `Đã gửi ${r} KB` }); else this.mon.set('online', 'tat', { note: 'Chưa đưa lên Vercel' }); }),
       this.dayTrade(() => off('day_trade', quyBat(c()).length > 0)),
+      this.btc(() => off('btc', c().quy_btc.bat)),
       this.quanTriXa(),
       this.loop('san_dai', 30 * MIN, async () => { const r = await sanDai(this.db, c(), t => this.radar.upsertToken(t), xuHuong(this.sig), hoiDex(this.db, this.sig), clock, this.ruiRo); this.mon.ok('san_dai', r.xem, { note: `Theo dấu ${r.giu} token cho ngăn tuần và tháng, mua ảo ${r.mua}, vào thi ${r.thi} lệnh${r.loi.length ? `. Chưa đọc được: ${r.loi.join(', ')}, lượt sau thử lại` : ''}`, expectMs: 40 * MIN }); }, () => off('san_dai', c().quy_ao.bat && c().nguon.geckoterminal)),
       this.loop('toi_uu', 10 * MIN, () => this.dailyTune(), () => c().quy_ao.bat),
@@ -133,6 +135,10 @@ export class Collector {
   private async dayTrade(on: () => boolean): Promise<void> {
     const ng = binance(this.sig), kho = new KhoNen(ng);
     await this.loop('day_trade', MIN, async () => { const r = await chayDay(this.db, this.radar.cfg, kho, ng, clock(), (k, b) => this.radar.queue(k, 'quy_ao', null, b, clock(), true), quyBat(this.radar.cfg)); this.mon.ok('day_trade', 1, { partial: r.loi.length > 0, note: `Các quỹ đang mở ${r.mo} lệnh, chờ khớp ${r.cho}${r.loi.length ? `. Chưa đọc được ${r.loi.join(', ')}` : ''}`, expectMs: 5 * MIN }); }, on);
+  }
+  private async btc(on: () => boolean): Promise<void> {
+    const kho = new KhoNen(aster(this.sig));
+    await this.loop('btc', MIN, async () => { const r = await chayBtc(this.db, this.radar.cfg, kho, clock(), (k, b) => this.radar.queue(k, 'quy_ao', null, b, clock(), true)); this.mon.ok('btc', 1, { note: `Đang mở ${r.mo} lệnh ở mọi bộ`, expectMs: 5 * MIN }); }, on);
   }
   /** Hỏi website xem người quản trị vừa đổi khóa nào không. */
   private async quanTriXa(): Promise<void> {

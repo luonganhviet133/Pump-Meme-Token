@@ -40,3 +40,9 @@ details summary{cursor:pointer;padding:4px 0}dl{display:grid;grid-template-colum
 button.nho { padding: 2px 4px; line-height: 0; }
 button.nho[aria-pressed=true] { border-color: var(--acc); }
 .seg button[data-set] { white-space: nowrap; }
+button.o { width: 100%; min-width: 92px; padding: 3px 7px; text-align: right; background: none; border-color: transparent; }
+button.o:hover { background: var(--soft); }
+button.o[aria-pressed=true] { border-color: var(--acc); background: var(--soft); }
+.ma th[scope=row], .ma th:first-child { position: sticky; left: 0; background: var(--card); z-index: 1; }
+@media (max-width: 600px) { .ma th[scope=row] { white-space: normal; min-width: 118px; } }
+.ma .scroll { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
