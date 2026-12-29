@@ -100,6 +100,8 @@ const CHU: Record<string, string> = { chot_loi: 'Chốt lời', cat_lo: 'Cắt l
 
 /** Một lượt mỗi phút: đưa nến mới qua các lệnh đang có rồi nhận tín hiệu ở nến vừa đóng cho mọi cách thoát. */
 export async function chayBtc(db: DB, cfg: Config, kho: KhoNen, now: number, bao: Bao = () => {}): Promise<{ moi: number; mo: number }> {
+  // Lệnh chưa khớp thì theo mức ký quỹ mới nhất, lệnh đã mở giữ mức cũ.
+  db.run("UPDATE btc_lenh SET ky_quy=? WHERE tt='cho' AND ky_quy<>?", cfg.quy_btc.ky_quy_usd, cfg.quy_btc.ky_quy_usd);
   const q = cfg.quy_btc, dang = db.all("SELECT * FROM btc_lenh WHERE tt IN ('cho','mo')"); if (!db.setting('btc_ngay_tu')) db.setSetting('btc_ngay_tu', String(now)); const [chinhVao, chinhRa] = BO_CHINH.split(':') as [string, string], gomChinh = GOI[chinhVao]?.gom ?? [chinhVao]; let n1 = await kho.lay('BTC', 1, now), moi = 0;
   const cuoi = n1.at(-1); if (dang.length && n1.length) { const som = Math.min(...dang.map(d => d.xet_den)); if (n1[0]!.t > som) n1 = await kho.tu('BTC', 1, som, now); }
   const nen = new Map<number, Nen[]>(); for (const p of new Set(Object.values(VAO).flatMap(v => [v.L.khung, v.L.huong]))) nen.set(p, await kho.lay('BTC', p, now));

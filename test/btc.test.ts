@@ -38,6 +38,7 @@ test('BTC đòn bẩy: chạy từng phút cho kết quả giống lúc thử, m
   const gn = x.bo[BO_CHINH], [gv, gr] = BO_CHINH.split(':') as [string, string]; assert.equal(gn.n, GOI[gv]!.gom.reduce((p, m) => p + x.bo[`${m}:${gr}`].n, 0)); assert.ok(gn.so_ngay >= gn.ngay_lai);
   assert.ok(Math.abs(x.thu.bo[BO_CHINH].ngay * 2 - THU_BTC.bo[BO_CHINH]!.ngay) < 1e-9);
   assert.equal(goc.reduce((p, b) => p + b.n, 0), dong.length); assert.ok(Math.abs(goc.reduce((p, b) => p + b.tong, 0) - dong.reduce((p, d) => p + d.lai_usd, 0)) < 1e-6); assert.ok(x.tin.length > 3 && x.tin.length <= 260); assert.equal(banChup(db, cfg, now).day.btc.tin.length, x.tin.length);
+  const nay = db.all("SELECT id, tt FROM btc_lenh WHERE tt IN ('cho','mo')"); cfg.quy_btc.ky_quy_usd = 30; await chayBtc(db, cfg, kho, now); for (const d of nay) assert.equal(db.get('SELECT ky_quy k FROM btc_lenh WHERE id=?', d.id)!.k, d.tt === 'cho' ? 30 : 50);
   const db2 = new DB(':memory:'), kho2 = new KhoNen(ng); for (let i = 22006; i < 22400; i += 15) { now = T0 + i * MIN + 9000; await chayBtc(db2, cfg, kho2, now); } assert.equal(db2.get("SELECT count(*) n FROM btc_lenh WHERE vao_ma IN ('n_f15','n_k15','n_hq_quet')")!.n, 0, 'tín hiệu nến 15 phút đã qua 5 phút thì bỏ');
 });
 test('BTC đòn bẩy: tín hiệu theo mức giá trong ngày không nhìn trước', () => {
