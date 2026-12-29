@@ -156,6 +156,12 @@ ALTER TABLE dt_lenh ADD COLUMN cat REAL;`, `
 ALTER TABLE cl_vi_the ADD COLUMN von REAL NOT NULL DEFAULT 40;`, `
 CREATE TABLE btc_lenh(id INTEGER PRIMARY KEY, vao_ma TEXT NOT NULL, ra_ma TEXT NOT NULL, chieu INTEGER NOT NULL, ly_do TEXT NOT NULL, tin_at INTEGER NOT NULL, vao REAL NOT NULL, sl REAL NOT NULL, tp REAL NOT NULL, cat REAL, het_cho INTEGER NOT NULL, giu REAL NOT NULL, tt TEXT NOT NULL, ky_quy REAL NOT NULL, don_bay REAL NOT NULL, xet_den INTEGER NOT NULL, mo_at INTEGER, dong_at INTEGER, gia_dong REAL, ly_do_dong TEXT, lai_usd REAL, UNIQUE(vao_ma, ra_ma, tin_at));
 CREATE INDEX btc_lenh_tt ON btc_lenh(tt, dong_at);
+CREATE INDEX btc_lenh_tin ON btc_lenh(tin_at);`, `
+CREATE TABLE btc_moi(id INTEGER PRIMARY KEY, vao_ma TEXT NOT NULL, ra_ma TEXT NOT NULL, chieu INTEGER NOT NULL, ly_do TEXT NOT NULL, tin_at INTEGER NOT NULL, vao REAL NOT NULL, sl REAL NOT NULL, tp REAL NOT NULL, cat REAL, het_cho INTEGER NOT NULL, giu REAL NOT NULL, tt TEXT NOT NULL, ky_quy REAL NOT NULL, don_bay REAL NOT NULL, xet_den INTEGER NOT NULL, mo_at INTEGER, dong_at INTEGER, gia_dong REAL, ly_do_dong TEXT, lai_usd REAL, UNIQUE(vao_ma, ra_ma, don_bay, tin_at));
+INSERT INTO btc_moi(id, vao_ma, ra_ma, chieu, ly_do, tin_at, vao, sl, tp, cat, het_cho, giu, tt, ky_quy, don_bay, xet_den, mo_at, dong_at, gia_dong, ly_do_dong, lai_usd) SELECT id, vao_ma, ra_ma, chieu, ly_do, tin_at, vao, sl, tp, cat, het_cho, giu, tt, ky_quy, don_bay, xet_den, mo_at, dong_at, gia_dong, ly_do_dong, lai_usd FROM btc_lenh;
+DROP TABLE btc_lenh;
+ALTER TABLE btc_moi RENAME TO btc_lenh;
+CREATE INDEX btc_lenh_tt ON btc_lenh(tt, dong_at);
 CREATE INDEX btc_lenh_tin ON btc_lenh(tin_at);`];
 
 export class DB {

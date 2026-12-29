@@ -23,7 +23,7 @@ Lần đầu dùng, mở **Quản trị** và bấm **Dùng cấu hình gợi ý
 
 Trang **Day Trade và Scalping** có bốn quỹ ảo giao dịch coin lớn trên giá Binance Futures theo phương pháp SMC (cấu trúc thị trường, quét thanh khoản, FVG, khối lệnh). Dữ liệu giá là công khai, không cần khóa API. Ba mươi bộ luật chạy song song ở `src/smc.ts` và `src/day-trade.ts`; tín hiệu chỉ dùng nến đã đóng.
 
-Tab **BTC đòn bẩy** trong cùng trang mua và bán khống BTC ảo với đòn bẩy 20 lần trên giá công khai của Aster, sàn hợp đồng chạy trên BNB Chain. Mỗi ngày nạp lại 1.000 USD ảo, đóng hết lệnh trước nửa đêm rồi rút. 12 cách vào nhân 15 cách thoát chạy song song, kèm kết quả thử trên 2 năm nến. Không có lệnh thật.
+Trang **BTC Day Trading** mua và bán khống BTC ảo trong ngày trên giá công khai của Aster, sàn hợp đồng chạy trên BNB Chain. Sáu mức đòn bẩy từ 20x đến 200x chạy song song, mỗi mức nạp lại 1.000 USD ảo mỗi ngày, đóng hết lệnh trước nửa đêm rồi rút. Mỗi mức có 12 cách vào nhân 13 cách thoát, kèm kết quả thử trên 2 năm nến. Không có lệnh thật.
 
 Trang **Quản trị** cho biết còn việc gì cần thiết lập, giải thích mọi thông số, cài đặt, nhãn, tính năng, và ghi lại từng lần nâng cấp.
 

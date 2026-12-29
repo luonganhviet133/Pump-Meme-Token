@@ -12,8 +12,8 @@ import { boCauHinh, thuMucStartup } from './setup.ts';
  * thì `npm test` báo lỗi, và trang Quản trị liệt kê mục còn thiếu.
  */
 export type ThongSo = { nhom: string; cot: string[]; ten: string; nghia: string; dung: string; nguon: string; xem: string; tu: string };
-export const BAN = '1.26.1';
-const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B112 = '1.12.0', B113 = '1.13.0', B114 = '1.14.0', B115 = '1.15.0', B116 = '1.16.0', B117 = '1.17.0', B118 = '1.18.0', B119 = '1.19.0', B120 = '1.20.0', B121 = '1.21.0', B122 = '1.22.0', B123 = '1.23.0', B124 = '1.24.0', B125 = '1.25.0', B126 = '1.26.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
+export const BAN = '1.27.0';
+const V1 = '1.0.0', B110 = '1.10.0', B111 = '1.11.0', B112 = '1.12.0', B113 = '1.13.0', B114 = '1.14.0', B115 = '1.15.0', B116 = '1.16.0', B117 = '1.17.0', B118 = '1.18.0', B119 = '1.19.0', B120 = '1.20.0', B121 = '1.21.0', B122 = '1.22.0', B123 = '1.23.0', B124 = '1.24.0', B125 = '1.25.0', B126 = '1.26.0', B127 = '1.27.0', B19 = '1.9.0', B18 = '1.8.0', B17 = '1.7.0', B16 = '1.6.0', B15 = '1.5.0', B14 = '1.4.0', B13 = '1.3.0', B12 = '1.2.0', B11 = '1.1.0';
 const n = (nhom: string, rows: [cot: string, ten: string, nghia: string, dung: string, nguon: string, xem: string, tu?: string][]): ThongSo[] =>
   rows.map(([cot, ten, nghia, dung, nguon, xem, tu = V1]) => ({ nhom, cot: cot.split(' '), ten, nghia, dung, nguon, xem, tu }));
 
@@ -148,9 +148,9 @@ export const THONG_SO: ThongSo[] = [
     ['dt_lenh.cat', 'Mức khóa lãi', 'Giá sẽ đóng lệnh khi quay đầu. Chỉ có khi lệnh đã lãi tới mốc khóa, và chỉ dời theo chiều có lãi.', 'Biết lệnh đang mở đã giữ được bao nhiêu lãi.', 'Tính từ nến 1 phút Binance Futures', 'Quỹ Ăn ngắn', B116],
     ['dt_lenh.tt dt_lenh.mo_at dt_lenh.dong_at dt_lenh.gia_dong dt_lenh.ly_do_dong dt_lenh.lai_usd dt_lenh.lai_r dt_lenh.gia_cuoi dt_lenh.cuoi_at dt_lenh.xet_den', 'Kết quả lệnh Day Trade', 'Trạng thái, lúc khớp, lúc đóng, lý do đóng, lãi lỗ sau phí. lai_r là lãi lỗ chia cho số tiền rủi ro.', 'So các bộ luật bằng R trung bình, vì khối lượng mỗi lệnh khác nhau.', 'Nến 15 phút Binance Futures', 'Quỹ Day Trade', B112],
     ['dt_gia_tri.at dt_gia_tri.gia_tri dt_gia_tri.scalp dt_gia_tri.lieu dt_gia_tri.ngan', 'Giá trị các quỹ Day Trade, Scalping và Ăn ngắn', 'Giá trị từng quỹ mỗi 10 phút, gồm lãi lỗ tạm tính của lệnh đang mở.', 'Thấy mức sụt giảm theo thời gian.', 'Tính', 'Quỹ Day Trade', B112],
-    ['btc_lenh.vao_ma btc_lenh.ra_ma btc_lenh.chieu btc_lenh.ly_do btc_lenh.tin_at', 'Bộ BTC', 'Cách vào, cách thoát, chiều 1 là mua và -1 là bán khống, lý do và lúc có tín hiệu. Mỗi tín hiệu tạo một lệnh cho từng cách thoát.', 'So các mốc chốt lời trên cùng một tín hiệu.', 'Tính từ nến Aster đã đóng', 'BTC đòn bẩy', B125],
-    ['btc_lenh.vao btc_lenh.sl btc_lenh.tp btc_lenh.cat btc_lenh.het_cho btc_lenh.giu btc_lenh.ky_quy btc_lenh.don_bay', 'Kế hoạch lệnh BTC', 'Giá vào, cắt lỗ, chốt lời, mức khóa lãi, hạn chờ, số giờ giữ, ký quỹ và đòn bẩy. Bộ không cắt lỗ thì sl là giá thanh lý.', 'Giá trị lệnh bằng ký quỹ nhân đòn bẩy.', 'Tính', 'BTC đòn bẩy', B125],
-    ['btc_lenh.id btc_lenh.tt btc_lenh.mo_at btc_lenh.dong_at btc_lenh.gia_dong btc_lenh.ly_do_dong btc_lenh.lai_usd btc_lenh.xet_den', 'Kết quả lệnh BTC', 'Trạng thái, lúc khớp, lúc đóng, lý do đóng và lãi lỗ USD sau phí. thanh_ly là mất hết ký quỹ.', 'Dưới 30 lệnh thì chưa so được các bộ.', 'Nến 1 phút Aster', 'BTC đòn bẩy', B125],
+    ['btc_lenh.vao_ma btc_lenh.ra_ma btc_lenh.chieu btc_lenh.ly_do btc_lenh.tin_at', 'Bộ BTC', 'Cách vào, cách thoát, chiều 1 là mua và -1 là bán khống, lý do và lúc có tín hiệu. Mỗi tín hiệu tạo một lệnh cho từng cách thoát.', 'So các mốc chốt lời trên cùng một tín hiệu.', 'Tính từ nến Aster đã đóng', 'BTC Day Trading', B125],
+    ['btc_lenh.vao btc_lenh.sl btc_lenh.tp btc_lenh.cat btc_lenh.het_cho btc_lenh.giu btc_lenh.ky_quy btc_lenh.don_bay', 'Kế hoạch lệnh BTC', 'Giá vào, cắt lỗ, chốt lời, mức khóa lãi, hạn chờ, số giờ giữ, ký quỹ và đòn bẩy. Bộ không cắt lỗ thì sl là giá thanh lý.', 'Giá trị lệnh bằng ký quỹ nhân đòn bẩy.', 'Tính', 'BTC Day Trading', B125],
+    ['btc_lenh.id btc_lenh.tt btc_lenh.mo_at btc_lenh.dong_at btc_lenh.gia_dong btc_lenh.ly_do_dong btc_lenh.lai_usd btc_lenh.xet_den', 'Kết quả lệnh BTC', 'Trạng thái, lúc khớp, lúc đóng, lý do đóng và lãi lỗ USD sau phí. thanh_ly là mất hết ký quỹ.', 'Dưới 30 lệnh thì chưa so được các bộ.', 'Nến 1 phút Aster', 'BTC Day Trading', B125],
     ['theo_dau.ngan theo_dau.lan_dau theo_dau.lan_cuoi theo_dau.so_lan theo_dau.gia_dau theo_dau.gia theo_dau.tk_dau theo_dau.thanh_khoan theo_dau.von_hoa theo_dau.tuoi_ngay theo_dau.trang_thai', 'Theo dấu dài hạn', 'Token hợp ngăn nào, thấy từ khi nào, bao nhiêu lần, giá và thanh khoản lúc đầu và hiện tại. Tuổi tính từ lúc tạo pool.', 'Ngăn tuần cần quan sát từ 2 giờ, ngăn tháng từ 24 giờ. Vốn hóa có thể là FDV khi nguồn không cho vốn hóa.', 'GeckoTerminal', 'Quỹ ảo', B17],
     ['theo_dau.diem theo_dau.ly_do tim_token.diem', 'Điểm dấu hiệu', 'Tổng năm dấu hiệu, mỗi dấu hiệu tối đa 20: người mua so với người bán, nhịp giao dịch, thanh khoản so với vốn hóa, độ bền, giá chưa chạy quá xa.', 'Mua từ 60 điểm ở ngăn tuần và 65 điểm ở ngăn tháng. Trọng số là điểm khởi đầu, cần kết quả thật để kiểm chứng.', TINH, 'Quỹ ảo', B17],
     ['theo_dau.rui_ro theo_dau.xet_at', 'Thẩm định khi theo dấu', 'Kết quả thẩm định hợp đồng gần nhất và lúc xét.', 'Token bị chặn thì không chiến lược dài hạn nào mua. Xét lại sau 24 giờ.', 'GoPlus', 'Quỹ ảo', B18],
@@ -295,7 +295,8 @@ export const TINH_NANG: TinhNang[] = [
   t('trang', 'nghien-cuu', 'Nghiên cứu', 'So thông tin đã có lúc báo giữa nhóm đạt mốc và nhóm không đạt.', 'Cần nhiều call đã kết thúc cửa sổ. Mẫu ít thì khác biệt chưa nói lên điều gì.'),
   t('trang', 'nguon', 'Nguồn', 'Tình trạng từng nguồn, khoảng thiếu, tin Telegram, xuất CSV và sao lưu.', 'Xem đầu tiên khi dữ liệu đứng yên.'),
   t('trang', 'cau-hinh', 'Cấu hình', 'Đổi ngưỡng, bật tắt nguồn và nhóm tin.', 'Sửa rồi bấm Lưu cấu hình. Ứng dụng tự nạp lại sau vài giây.'),
-  t('trang', 'day', 'Day Trade và Scalping', 'Lệnh ảo theo SMC trên coin lớn của Binance Futures: bốn quỹ, bảng so sánh các quỹ và từng bộ luật. Tab BTC đòn bẩy mua và bán khống BTC trong ngày trên giá Aster.', 'Xem cột Kết luận. Dưới 30 lệnh thì chưa nói được bộ luật nào tốt.', B112),
+  t('trang', 'day', 'Day Trade và Scalping', 'Lệnh ảo theo SMC trên coin lớn của Binance Futures: bốn quỹ, bảng so sánh các quỹ và từng bộ luật.', 'Xem cột Kết luận. Dưới 30 lệnh thì chưa nói được bộ luật nào tốt.', B112),
+  t('trang', 'btc', 'BTC Day Trading', 'Mua và bán khống BTC ảo trong ngày theo SMC ở sáu mức đòn bẩy từ 20x đến 200x, trên giá Aster.', 'Mở So sánh trước, rồi vào từng đòn bẩy. Bấm một ô trong bảng để xem sổ của bộ đó.', B127),
   t('trang', 'quy', 'Quỹ ảo', 'Token bộ lọc tìm được, lệnh mua bán ảo, giá trị quỹ so với mục tiêu và nhật ký tối ưu bộ lọc.', 'Mở Tổng quan mỗi ngày. Tab Lượt tìm, mục x5 bị bỏ lỡ, cho biết bộ lọc đang sai ở đâu.', B13),
   t('trang', 'quan-tri', 'Quản trị', 'Việc cần thiết lập, từ điển thông số, hướng dẫn và nhật ký nâng cấp.', 'Mở tab Thiết lập để xem việc còn thiếu; mở Nâng cấp sau mỗi lần cập nhật.', B11),
   t('trang', 'dieu-khien', 'Điều khiển', 'Khởi động lại, tạm dừng, tắt, cập nhật website và xem nhật ký bằng nút bấm.', 'Khi thấy thông báo Có mã mới, bấm Khởi động lại.', B15),
@@ -322,7 +323,7 @@ export const TINH_NANG: TinhNang[] = [
   t('nen', 'nghien_cuu', 'Nghiên cứu AI', 'Gửi số liệu công khai của token cho dịch vụ AI và ghi ý kiến.', 'Có trần chi phí mỗi ngày. Không gửi thông tin cá nhân hay khóa khác.', B14),
   t('nen', 'giam_sat', 'Giám sát và báo cáo', 'Kiểm quỹ mỗi phút, báo cáo mỗi ngày.', 'Tin gửi qua Telegram nếu đã kết nối.', B14),
   t('nen', 'day_trade', 'Day Trade và Scalping', 'Mỗi phút xem nến vừa đóng của Binance, tìm tín hiệu SMC, khớp và đóng lệnh ảo.', 'Trang Quỹ Day Trade. Tắt từng quỹ bằng quy_day_trade.bat, quy_scalping.bat, quy_scalping_rui_ro.bat và quy_an_ngan.bat trong Cấu hình.', B112),
-  t('nen', 'btc', 'BTC đòn bẩy', 'Mỗi phút xem nến BTC vừa đóng của Aster, tìm tín hiệu, khớp lệnh ảo của mọi bộ và đóng hết trước nửa đêm.', 'Tắt bằng quy_btc.bat, đổi ký quỹ và đòn bẩy ở nhóm quy_btc.', B125),
+  t('nen', 'btc', 'BTC Day Trading', 'Mỗi phút xem nến BTC vừa đóng của Aster, tìm tín hiệu, khớp lệnh ảo của mọi bộ và đóng hết trước nửa đêm.', 'Tắt bằng quy_btc.bat, đổi vốn mỗi ngày và ký quỹ ở nhóm quy_btc.', B125),
   t('nen', 'quan_tri_xa', 'Quản trị từ website', 'Nhận khóa AI, Telegram, RPC đã mã hóa từ website mỗi 30 giây, kiểm tra rồi lưu vào .env.', 'Vào website, mở Quản trị, nhập mật khẩu website rồi điền khóa. Máy phải đang chạy.', B111),
   t('nen', 'online', 'Website online', 'Gửi bản chụp quỹ ảo lên Vercel mỗi 2 phút để xem từ xa.', 'Máy tắt thì website giữ số liệu cũ và báo bộ thu thập không chạy.', B14),
   t('nen', 'san_dai', 'Theo dấu dài hạn', 'Mỗi 30 phút đọc danh sách token giao dịch nhiều, chấm điểm và mua ảo cho ngăn tuần và tháng.', 'Quỹ ảo, tab Theo dấu dài hạn. Cần bật nguồn GeckoTerminal.', B17),
@@ -377,7 +378,11 @@ export const CACH_DOC: [string, string][] = [
 
 /** Bản mới đặt lên đầu. `dau` là dấu vân tay của mọi thông số và tính năng ở bản đó; test báo lỗi khi có thay đổi mà chưa ghi bản mới. */
 export const NANG_CAP: { ban: string; ngay: string; dau: string; muc: string[] }[] = [
-  { ban: BAN, ngay: '2026-12-29', dau: 'ae7c699aae60', muc: ['BTC đòn bẩy: ký quỹ mỗi lệnh đổi từ 100 xuống 50 USD, đòn bẩy 20 lần, giá trị lệnh 1.000 USD. Bảng thử 2 năm tính theo mức ký quỹ đang dùng.'] },
+  { ban: BAN, ngay: '2026-12-29', dau: '37b06c3583cb', muc: [
+    'BTC Day Trading thành trang riêng, mỗi mức đòn bẩy 20x, 40x, 50x, 100x, 150x và 200x một tab, chạy song song với sổ riêng.',
+    'Tab So sánh đặt sáu mức cạnh nhau: khoảng giá tới khi cháy, phí tính theo ký quỹ, cách đánh hợp nhất, kết quả thử 2 năm và lãi lỗ từng ngày.',
+    'Chốt lời theo ký quỹ tính đúng cho từng đòn bẩy, thêm mốc +200% và +300%. Cắt lỗ được kéo sát lại nếu quá gần mức cháy.' ] },
+  { ban: '1.26.1', ngay: '2026-12-29', dau: 'ae7c699aae60', muc: ['BTC đòn bẩy: ký quỹ mỗi lệnh đổi từ 100 xuống 50 USD, đòn bẩy 20 lần, giá trị lệnh 1.000 USD. Bảng thử 2 năm tính theo mức ký quỹ đang dùng.'] },
   { ban: B126, ngay: '2026-12-29', dau: 'ae7c699aae60', muc: [
     'BTC đòn bẩy đánh trong ngày: mỗi ngày nạp lại vốn, ngừng vào lệnh lúc 22 giờ, đóng hết trước nửa đêm và rút.',
     'Thay cách vào cũ bằng 12 cách đánh trong ngày, thêm 3 gói gộp nhiều cách vào để hầu như ngày nào cũng có lệnh.',

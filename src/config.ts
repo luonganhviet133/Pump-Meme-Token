@@ -30,7 +30,7 @@ export const DEFAULTS = {
   quy_scalping: { bat: true, von_usd: 1000, rui_ro_phan_tram: 0.5, toi_da_lenh: 4, don_bay_toi_da: 5, so_coin: 6 },
   quy_scalping_rui_ro: { bat: true, von_usd: 1000, rui_ro_phan_tram: 3, toi_da_lenh: 4, don_bay_toi_da: 20, so_coin: 6 },
   quy_an_ngan: { bat: true, von_usd: 1000, rui_ro_phan_tram: 1, toi_da_lenh: 4, don_bay_toi_da: 5, so_coin: 6 },
-  quy_btc: { bat: true, von_ngay_usd: 1000, ky_quy_usd: 50, don_bay: 20 },
+  quy_btc: { bat: true, von_ngay_usd: 1000, ky_quy_usd: 50 },
   quy_ao: { bat: true, von_usd: 1000, so_ngay: 15, muc_tieu_x: 5, so_token_muc_tieu: 10, gia_tri_muc_tieu_x: 5, phi_phan_tram: 1, truot_gia_phan_tram: 1, tu_toi_uu: true, vao_smc: true, smc_von_ngay: 1000, smc_von_lenh: 50,
     chia_von: { ngay: 50, tuan: 30, thang: 20 }, nuoi: { ngay_sang_tuan: 30, ngay_sang_thang: 20, tuan_sang_thang: 30 } },
   tac_tu: { tham_dinh: true, nghien_cuu_ai: true, ngan_sach_usd_ngay: 0.3, gia_vao_usd_trieu: 0.3, gia_ra_usd_trieu: 1.2, gio_bao_cao: 8 },
@@ -144,11 +144,10 @@ export const NOTES: Record<string, string> = {
   'quy_an_ngan.toi_da_lenh': 'Số lệnh đang mở và đang chờ cùng lúc',
   'quy_an_ngan.don_bay_toi_da': 'Tổng giá trị lệnh tối đa bằng mấy lần vốn',
   'quy_an_ngan.so_coin': 'Số coin lớn được giao dịch, từ 1 đến 10, theo cùng thứ tự với Quỹ Day Trade',
-  'quy_btc': 'BTC đòn bẩy: lệnh ảo SMC mua và bán khống BTC trên giá Aster, sàn hợp đồng chạy trên BNB Chain. Không có lệnh thật',
+  'quy_btc': 'BTC Day Trading: lệnh ảo SMC mua và bán khống BTC trong ngày ở sáu mức đòn bẩy, trên giá Aster của BNB Chain. Không có lệnh thật',
   'quy_btc.bat': 'Tắt thì ngừng tìm tín hiệu và ngừng theo dõi lệnh ảo đang mở',
-  'quy_btc.von_ngay_usd': 'Tiền ảo nạp đầu mỗi ngày. Cuối ngày đóng hết lệnh và rút toàn bộ',
+  'quy_btc.von_ngay_usd': 'Tiền ảo nạp đầu mỗi ngày cho từng mức đòn bẩy. Cuối ngày đóng hết lệnh và rút toàn bộ',
   'quy_btc.ky_quy_usd': 'Ký quỹ ảo của mỗi lệnh, cũng là số tiền mất nếu bị thanh lý',
-  'quy_btc.don_bay': 'Giá trị lệnh bằng mấy lần ký quỹ, từ 2 đến 50. Lệnh đang mở giữ mức cũ',
   'quy_ao': 'Quỹ ảo: mua bán trên giấy bằng giá thật để đo bộ lọc. Không có lệnh thật',
   'quy_ao.bat': 'Tắt thì ngừng tìm, ngừng mua và ngừng theo dõi giá của quỹ ảo',
   'quy_ao.von_usd': 'Vốn ảo lúc mở quỹ. Đổi số này không ảnh hưởng quỹ đang chạy',
@@ -224,7 +223,7 @@ export function validate(input: unknown): { cfg: Config; errors: string[] } {
   if (cfg.theo_doi.giu_du_lieu_tho_ngay < 1) errors.push('theo_doi.giu_du_lieu_tho_ngay: tối thiểu 1');
   if (cfg.meme_rush.chu_ky_giay < 30) errors.push('meme_rush.chu_ky_giay: tối thiểu 30 giây');
   for (const k of ['quy_day_trade', 'quy_scalping', 'quy_scalping_rui_ro', 'quy_an_ngan'] as const) { const d = cfg[k]; if (d.von_usd < 50) errors.push(`${k}.von_usd: tối thiểu 50`); if (d.rui_ro_phan_tram <= 0 || d.rui_ro_phan_tram > 5) errors.push(`${k}.rui_ro_phan_tram: phải trên 0 và không quá 5`); if (!Number.isInteger(d.so_coin) || d.so_coin < 1 || d.so_coin > 10) errors.push(`${k}.so_coin: số nguyên từ 1 đến 10`); if (!Number.isInteger(d.toi_da_lenh) || d.toi_da_lenh < 1) errors.push(`${k}.toi_da_lenh: số nguyên từ 1`); if (d.don_bay_toi_da < 1 || d.don_bay_toi_da > 20) errors.push(`${k}.don_bay_toi_da: từ 1 đến 20`); }
-  if (cfg.quy_btc.von_ngay_usd < cfg.quy_btc.ky_quy_usd) errors.push('quy_btc.von_ngay_usd: phải từ bằng quy_btc.ky_quy_usd'); if (cfg.quy_btc.ky_quy_usd < 5) errors.push('quy_btc.ky_quy_usd: tối thiểu 5'); if (cfg.quy_btc.don_bay < 2 || cfg.quy_btc.don_bay > 50) errors.push('quy_btc.don_bay: từ 2 đến 50');
+  if (cfg.quy_btc.von_ngay_usd < cfg.quy_btc.ky_quy_usd) errors.push('quy_btc.von_ngay_usd: phải từ bằng quy_btc.ky_quy_usd'); if (cfg.quy_btc.ky_quy_usd < 5) errors.push('quy_btc.ky_quy_usd: tối thiểu 5');
   if (cfg.quy_ao.von_usd < 50) errors.push('quy_ao.von_usd: tối thiểu 50');
   if (cfg.quy_ao.smc_von_lenh < 5 || cfg.quy_ao.smc_von_lenh > cfg.quy_ao.smc_von_ngay) errors.push('quy_ao.smc_von_lenh: từ 5 đến bằng quy_ao.smc_von_ngay');
   if (cfg.quy_ao.so_ngay < 1) errors.push('quy_ao.so_ngay: tối thiểu 1');
